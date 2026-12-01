@@ -1,0 +1,378 @@
+"""The tools of the assistant.
+
+The full design has a supervisor and four agents (Knowledge, Records, Booking, Request). In the prototype each agent is a group of tools.
+A tool runs the real rules on the real data. A read tool answers at once. A write tool only proposes. The engine runs it after the user says yes.
+Every tool takes the user from the signed-in account and never from the message text.
+"""
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Callable
+
+from .common import audit, day_label, long_day, parse
+from .config import now
+from .db import iso, tx
+
+NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+
+
+@dataclass
+class Outcome:
+    text: str
+    trace: list[dict] = field(default_factory=list)
+    data: dict | None = None
+    pending: dict | None = None  # {'tool': name, 'args': {...}} for a write that waits for a yes
+
+
+@dataclass
+class ToolSpec:
+    name: str
+    agent: str
+    roles: tuple[str, ...]
+    write: bool
+    topic: str
+    description: str
+    parameters: dict
+    run: Callable
+    apply: Callable | None = None
+
+
+def step(agent: str, text: str) -> dict:
+    return {'agent': agent, 'text': text}
+
+
+def supervisor(spec: ToolSpec) -> dict:
+    return step('Supervisor', f'Chose the {spec.agent} agent for {spec.topic}')
+
+
+def words(n: int) -> str:
+    return NUMBER_WORDS[n].capitalize() if 0 <= n < len(NUMBER_WORDS) else str(n)
+
+
+def part_of(start: datetime) -> str:
+    return 'afternoon' if start.hour >= 12 else 'morning'
+
+
+def when_phrase(date: str, part: str) -> str:
+    d = datetime.fromisoformat(date)
+    return f'{long_day(d)}' + (f', {part}' if part in ('morning', 'afternoon') else '')
+
+
+# ------------------------------------------------------------------ rooms
+def free_slots(con, people: int, date: str, part: str, limit: int = 4):
+    day0 = datetime.fromisoformat(date)
+    rows = con.execute(
+        """SELECT s.id, s.start_at, s.end_at, r.id AS room_id, r.name, r.capacity FROM slots s JOIN rooms r ON r.id = s.room_id
+           WHERE s.status = 'open' AND r.capacity >= ? AND s.start_at >= ? AND s.start_at < ? AND s.start_at > ? ORDER BY s.start_at, r.name""",
+        (people, iso(day0), iso(day0 + timedelta(days=1)), iso(now()))).fetchall()
+    out = [r for r in rows if part == 'any' or part_of(parse(r['start_at'])) == part]
+    return out[:limit]
+
+
+def slot_line(r) -> str:
+    s, e = parse(r['start_at']), parse(r['end_at'])
+    return f"{r['name']}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}, up to {r['capacity']} people"
+
+
+def valid_people(v) -> int | None:
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if 1 <= n <= 12 else None
+
+
+def valid_date(v) -> str | None:
+    try:
+        return datetime.fromisoformat(str(v)).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def run_find_free_rooms(con, user, args):
+    spec = TOOLS['find_free_rooms']
+    people, date = valid_people(args.get('people')), valid_date(args.get('date'))
+    part = args.get('part_of_day') if args.get('part_of_day') in ('morning', 'afternoon') else 'any'
+    if people is None:
+        return Outcome('I need the number of people as a number from 1 to 12, for example 4.', [supervisor(spec), step('Booking', 'Asked for the group size. Changed nothing')],
+                       {'expects': 'people', 'date': date, 'part': part})
+    if date is None:
+        return Outcome('I need a day for the room. For example: Thursday afternoon.', [supervisor(spec), step('Booking', 'Asked for the day. Changed nothing')])
+    rows = free_slots(con, people, date, part)
+    steps = [supervisor(spec), step('Booking', f'Read the free rooms for {long_day(datetime.fromisoformat(date))}, read only')]
+    if not rows:
+        nxt = con.execute("""SELECT s.start_at, s.end_at, r.name FROM slots s JOIN rooms r ON r.id = s.room_id
+                             WHERE s.status = 'open' AND r.capacity >= ? AND s.start_at > ? ORDER BY s.start_at LIMIT 1""", (people, iso(now()))).fetchone()
+        tail = f" The next free time is {long_day(parse(nxt['start_at']))}, {parse(nxt['start_at']).strftime('%H:%M')} to {parse(nxt['end_at']).strftime('%H:%M')}, {nxt['name']}." if nxt else ''
+        return Outcome(f'No room is free for {people} people on {when_phrase(date, part)}.{tail} Ask me for another day or a smaller group.', steps + [step('Booking', 'Found no free room')])
+    listing = [{'room_id': r['room_id'], 'room': r['name'], 'date': date, 'start': parse(r['start_at']).strftime('%H:%M'), 'people': people} for r in rows]
+    head = f"{words(len(rows))} room{'s' if len(rows) != 1 else ''} {'are' if len(rows) != 1 else 'is'} free on {when_phrase(date, part)}, for {people} people:"
+    body = '\n'.join(slot_line(r) for r in rows)
+    return Outcome(f'{head}\n{body}\nReply with the name of the room.', steps + [step('Booking', 'Held no slot until the student picks one')], {'listing': listing})
+
+
+def find_room(con, name: str):
+    q = (name or '').strip().lower()
+    if not q:
+        return None
+    for r in con.execute('SELECT * FROM rooms').fetchall():
+        if q == r['id'].lower() or q in r['name'].lower() or r['name'].lower() in q:
+            return r
+    return None
+
+
+def run_propose_booking(con, user, args):
+    spec = TOOLS['propose_booking']
+    room, date, start, people = find_room(con, args.get('room')), valid_date(args.get('date')), str(args.get('start') or ''), valid_people(args.get('people'))
+    if room is None:
+        return Outcome('I could not find that room. Reply with a room name from the list.', [supervisor(spec), step('Booking', 'Found no room with that name. Changed nothing')])
+    if date is None or not re.fullmatch(r'\d{1,2}:\d{2}', start) or people is None:
+        return Outcome('I need the day, the start time and the number of people. Tell me which free time you want.', [supervisor(spec), step('Booking', 'A detail was missing. Changed nothing')])
+    start = start.zfill(5)
+    slot = con.execute("SELECT * FROM slots WHERE room_id = ? AND start_at = ?", (room['id'], f'{date}T{start}:00')).fetchone()
+    if slot is None or slot['status'] != 'open':
+        return Outcome(f"{room['name']} is not free at {start} on {long_day(datetime.fromisoformat(date))}. Ask me to list the free rooms again.", [supervisor(spec), step('Booking', 'The slot is not open. Changed nothing')])
+    if people > room['capacity']:
+        return Outcome(f"{room['name']} holds up to {room['capacity']} people. Choose a bigger room.", [supervisor(spec), step('Booking', 'The group is too big for the room. Changed nothing')])
+    s, e = parse(slot['start_at']), parse(slot['end_at'])
+    summary = f"I will book {room['name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}, for {people} people. Reply yes to confirm."
+    return Outcome(summary, [supervisor(spec), step('Booking', 'Held no slot until you say yes')], pending={'tool': 'propose_booking', 'args': {'slot_id': slot['id'], 'people': people}})
+
+
+def apply_booking(con, user, args):
+    spec = TOOLS['propose_booking']
+    with tx(con):
+        slot = con.execute('SELECT s.*, r.name AS room_name, r.capacity FROM slots s JOIN rooms r ON r.id = s.room_id WHERE s.id = ?', (args['slot_id'],)).fetchone()
+        s, e = parse(slot['start_at']), parse(slot['end_at'])
+        clash = con.execute("""SELECT r.name, sl.start_at FROM bookings b JOIN slots sl ON sl.id = b.slot_id JOIN rooms r ON r.id = sl.room_id
+                               WHERE b.user_id = ? AND b.status = 'confirmed' AND sl.start_at < ? AND sl.end_at > ?""", (user['id'], slot['end_at'], slot['start_at'])).fetchone()
+        if clash:
+            audit(con, user, 'booking.refused', f"slot {slot['id']}", 'Second booking at the same time')
+            return Outcome(f"You already have a booking at that time: {clash['name']}, {parse(clash['start_at']).strftime('%H:%M')}. I did not book a second room.",
+                           [step('Booking', 'Refused a second booking at the same time'), step('Audit', 'Logged the refused call')])
+        took = con.execute("UPDATE slots SET status = 'booked' WHERE id = ? AND status = 'open'", (slot['id'],)).rowcount
+        if took == 0:
+            audit(con, user, 'booking.conflict', f"slot {slot['id']}", 'The slot was taken before the booking was written')
+            alts = free_slots(con, args['people'], s.strftime('%Y-%m-%d'), part_of(s))
+            alt_text = '\n'.join(slot_line(r) for r in alts[:3])
+            return Outcome(f"{slot['room_name']} at {s.strftime('%H:%M')} was taken a moment ago. The closest alternatives:\n{alt_text}\nReply with the name of the room." if alts
+                           else f"{slot['room_name']} at {s.strftime('%H:%M')} was taken a moment ago and no other room is free then. Ask me for another day.",
+                           [step('Booking', 'The slot was taken. Wrote nothing'), step('Audit', 'Logged the conflict')],
+                           {'listing': [{'room_id': r['room_id'], 'room': r['name'], 'date': s.strftime('%Y-%m-%d'), 'start': parse(r['start_at']).strftime('%H:%M'), 'people': args['people']} for r in alts[:3]]})
+        cur = con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)', (slot['id'], user['id'], args['people'], iso(now())))
+        audit(con, user, 'booking.create', f'booking {cur.lastrowid}', f"{slot['room_name']} {slot['start_at']} for {args['people']} people")
+        con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
+                    (user['id'], 'Room booking confirmed', f"{slot['room_name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}.", iso(now())))
+    return Outcome(f"Booked. {slot['room_name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}. You find it in My bookings.",
+                   [step('Booking', 'Wrote the booking in one transaction'), step('Audit', 'Logged the change with your student ID')], {'booking_id': cur.lastrowid})
+
+
+def run_my_bookings(con, user, args):
+    spec = TOOLS['my_bookings']
+    rows = con.execute("""SELECT r.name, s.start_at, s.end_at, b.people FROM bookings b JOIN slots s ON s.id = b.slot_id JOIN rooms r ON r.id = s.room_id
+                          WHERE b.user_id = ? AND b.status = 'confirmed' AND s.start_at > ? ORDER BY s.start_at""", (user['id'], iso(now()))).fetchall()
+    steps = [supervisor(spec), step('Records', 'Read your bookings, read only'), step('Audit', 'Logged the read with your student ID')]
+    audit(con, user, 'read.bookings', f"student {user['student_no']}", 'Own bookings')
+    if not rows:
+        return Outcome('You have no upcoming booking. Ask me to book a room.', steps)
+    lines = '\n'.join(f"{r['name']}, {long_day(parse(r['start_at']))}, {parse(r['start_at']).strftime('%H:%M')} to {parse(r['end_at']).strftime('%H:%M')}, {r['people']} people" for r in rows)
+    return Outcome(f"You have {len(rows)} upcoming booking{'s' if len(rows) != 1 else ''}:\n{lines}", steps)
+
+
+def run_propose_cancel(con, user, args):
+    spec = TOOLS['propose_cancel_booking']
+    q = (args.get('room') or '').strip().lower()
+    rows = con.execute("""SELECT b.id, r.name, s.start_at, s.end_at FROM bookings b JOIN slots s ON s.id = b.slot_id JOIN rooms r ON r.id = s.room_id
+                          WHERE b.user_id = ? AND b.status = 'confirmed' AND s.start_at > ? ORDER BY s.start_at""", (user['id'], iso(now()))).fetchall()
+    rows = [r for r in rows if not q or q in r['name'].lower() or q == r['name'].split()[-1].lower()]
+    steps = [supervisor(spec)]
+    if not rows:
+        return Outcome('I found no upcoming booking to cancel.', steps + [step('Booking', 'Found no matching booking. Changed nothing')])
+    r = rows[0]
+    s, e = parse(r['start_at']), parse(r['end_at'])
+    if s - now() < timedelta(hours=2):
+        return Outcome('You can cancel up to 2 hours before the start time. After that the booking stays and the room is held for your group.', steps + [step('Booking', 'Refused: less than 2 hours before the start. Changed nothing')])
+    return Outcome(f"I will cancel {r['name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}. The room is free for others after that. Reply yes to confirm.",
+                   steps + [step('Booking', 'Held the cancellation until you say yes')], pending={'tool': 'propose_cancel_booking', 'args': {'booking_id': r['id']}})
+
+
+def apply_cancel(con, user, args):
+    with tx(con):
+        b = con.execute("""SELECT b.id, b.slot_id, b.status, r.name, s.start_at FROM bookings b JOIN slots s ON s.id = b.slot_id JOIN rooms r ON r.id = s.room_id
+                           WHERE b.id = ? AND b.user_id = ?""", (args['booking_id'], user['id'])).fetchone()
+        if b is None or b['status'] != 'confirmed':
+            return Outcome('That booking is already cancelled. I changed nothing.', [step('Booking', 'The booking was not active. Wrote nothing')])
+        con.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (b['id'],))
+        con.execute("UPDATE slots SET status = 'open' WHERE id = ?", (b['slot_id'],))
+        audit(con, user, 'booking.cancel', f"booking {b['id']}", f"{b['name']} {b['start_at']}")
+    return Outcome(f"Cancelled. {b['name']} is free for others.", [step('Booking', 'Wrote the cancellation in one transaction'), step('Audit', 'Logged the change with your student ID')])
+
+
+# ------------------------------------------------------------------ own record
+def run_my_balance(con, user, args):
+    spec = TOOLS['my_balance']
+    asked = re.sub(r'\D', '', str(args.get('student_no') or ''))
+    if asked and asked != (user['student_no'] or ''):
+        audit(con, user, 'blocked.read', f'student {asked}', 'A student asked for the record of another student')
+        return Outcome("I can only read your own records. I cannot look up another student's balance. If you act on someone else's behalf, Student Services can help with written authorization.",
+                       [supervisor(spec), step('Records', 'Refused: the record belongs to another student'), step('Audit', 'Logged the blocked call with your student ID')], {'blocked': True})
+    rows = con.execute("SELECT * FROM charges WHERE user_id = ? AND status = 'open' ORDER BY due_date", (user['id'],)).fetchall()
+    steps = [supervisor(spec), step('Records', 'Read your own record, read only'), step('Audit', 'Logged the read with your student ID')]
+    audit(con, user, 'read.balance', f"student {user['student_no']}", 'Own balance')
+    if not rows:
+        return Outcome('You have no open charge. Your balance is 0 THB.', steps)
+    total = sum(r['amount'] for r in rows)
+    due = parse(rows[0]['due_date'] + 'T00:00:00')
+    return Outcome(f"Your outstanding balance is {total:,} THB, due {long_day(due)} {due.year}. This covers {(rows[0]['description'][0].lower() + rows[0]['description'][1:]).replace(', ', ' for ', 1)}.", steps)
+
+
+# ------------------------------------------------------------------ staff: students, payments, reminders
+def find_student(con, query: str):
+    digits = re.sub(r'\D', '', query or '')
+    if digits:
+        r = con.execute("SELECT * FROM users WHERE role = 'student' AND student_no = ?", (digits,)).fetchall()
+        if r:
+            return r
+    q = (query or '').strip().lower()
+    return con.execute("SELECT * FROM users WHERE role = 'student' AND lower(name) LIKE ?", (f'%{q}%',)).fetchall() if q else []
+
+
+def run_propose_record_payment(con, user, args):
+    spec = TOOLS['propose_record_payment']
+    query = str(args.get('student_no') or args.get('student') or '')
+    found = find_student(con, query)
+    steps = [supervisor(spec)]
+    if len(found) != 1:
+        return Outcome('I need the full student number of one student. Write it again, for example 67111411. I changed nothing.', steps + [step('Records', 'Found no single student. Changed nothing')])
+    st = found[0]
+    ch = con.execute("SELECT * FROM charges WHERE user_id = ? AND status = 'open' ORDER BY due_date", (st['id'],)).fetchone()
+    if ch is None:
+        last = con.execute('SELECT p.amount, p.recorded_at FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.user_id = ? ORDER BY p.recorded_at DESC', (st['id'],)).fetchone()
+        tail = f" The last payment was {last['amount']:,} THB on {day_label(parse(last['recorded_at']))}." if last else ''
+        return Outcome(f"{st['name']}, {st['student_no']}, has no open charge.{tail} I changed nothing.", steps + [step('Records', 'Read the charges. Found no open charge')])
+    text = (f"Found student {st['student_no']}, {st['name']}. Open balance for {ch['description'].split(', ')[-1]}: {ch['amount']:,} THB. "
+            f"I will record a payment of {ch['amount']:,} THB and set the balance to 0 THB. Reply yes to do it.")
+    return Outcome(text, steps + [step('Records', f"Read the open charge of {st['name']}, read only"), step('Request', 'Held the payment record until you say yes')],
+                   pending={'tool': 'propose_record_payment', 'args': {'charge_id': ch['id'], 'student_id': st['id']}})
+
+
+def apply_record_payment(con, user, args):
+    with tx(con):
+        ch = con.execute('SELECT c.*, u.name, u.student_no FROM charges c JOIN users u ON u.id = c.user_id WHERE c.id = ?', (args['charge_id'],)).fetchone()
+        if ch['status'] != 'open' or con.execute('SELECT 1 FROM payments WHERE charge_id = ?', (ch['id'],)).fetchone():
+            shown = con.execute('SELECT recorded_at FROM payments WHERE charge_id = ?', (ch['id'],)).fetchone()
+            audit(con, user, 'payment.refused', f"charge {ch['id']}", 'A payment record already exists')
+            return Outcome(f"A payment record already exists for this charge{(' (' + day_label(parse(shown['recorded_at'])) + ')') if shown else ''}. I did not write a second one.",
+                           [step('Request', 'Refused a second payment record'), step('Audit', 'Logged the refused call')])
+        con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (ch['id'], ch['amount'], user['id'], iso(now())))
+        con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (ch['id'],))
+        audit(con, user, 'payment.record', f"charge {ch['id']}", f"{ch['name']} {ch['student_no']} {ch['amount']} THB")
+        con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
+                    (ch['user_id'], 'Payment recorded', f"Student Services recorded your payment of {ch['amount']:,} THB. Your balance is 0 THB.", iso(now())))
+    t = now().strftime('%H:%M')
+    return Outcome(f"Done. A payment of {ch['amount']:,} THB is recorded for {ch['name']}, {ch['student_no']}. The balance is 0 THB. The audit log has your name and the time {t}.",
+                   [step('Request', 'Wrote the payment record and set the balance to 0 THB in one transaction'), step('Records', 'Read the balance again: 0 THB'), step('Audit', 'Logged the change with your staff ID')])
+
+
+def unpaid(con):
+    return con.execute("""SELECT u.id, u.name, u.student_no, c.id AS charge_id, c.amount, c.due_date, c.description FROM charges c JOIN users u ON u.id = c.user_id
+                          WHERE c.status = 'open' ORDER BY u.student_no""").fetchall()
+
+
+def run_list_unpaid(con, user, args):
+    spec = TOOLS['list_unpaid_students']
+    rows = unpaid(con)
+    steps = [supervisor(spec), step('Records', 'Read the open charges, read only'), step('Audit', 'Logged the read with your staff ID')]
+    audit(con, user, 'read.unpaid', 'open charges', f'{len(rows)} students')
+    if not rows:
+        return Outcome('All fees are paid. No student owes a fee.', steps)
+    due = parse(rows[0]['due_date'] + 'T00:00:00')
+    lines = '\n'.join(f"{r['name']}, {r['student_no']}, {r['amount']:,} THB" for r in rows)
+    sem = rows[0]['description'].split(', ')[-1].replace('Semester', 'Semester')
+    return Outcome(f"{len(rows)} student{'s' if len(rows) != 1 else ''} {'have' if len(rows) != 1 else 'has'} not paid the {sem} tuition. The due date is {long_day(due)} {due.year}.\n{lines}", steps)
+
+
+def reminder_text(name: str, amount: int, due: datetime) -> str:
+    return f"Hello {name}. Your tuition fee of {amount:,} THB is due on {due.day} {due.strftime('%B')}. If you already paid, send the slip here."
+
+
+def run_propose_reminders(con, user, args):
+    spec = TOOLS['propose_send_reminders']
+    rows = unpaid(con)
+    steps = [supervisor(spec)]
+    if not rows:
+        return Outcome('No student owes a fee, so I have nobody to remind. I sent nothing.', steps + [step('Records', 'Found no open charge')])
+    first = rows[0]
+    draft = reminder_text(first['name'], first['amount'], parse(first['due_date'] + 'T00:00:00'))
+    names = ', '.join(r['name'] for r in rows)
+    others = len(rows) - 1
+    text = (f"Draft for {first['name']}: \"{draft}\"\n" + (f"The other student gets the same text with the own name. " if others == 1 else f"The other {others} students get the same text with their own names. ")
+            + f"It goes to the chat and the notifications of: {names}. Reply yes to send {'it to both students' if len(rows) == 2 else 'to all ' + str(len(rows)) + ' students'}.") if len(rows) > 1 else \
+           f"Draft for {first['name']}: \"{draft}\"\nIt goes to the chat and the notifications of {first['name']}. Reply yes to send."
+    return Outcome(text, steps + [step('Request', f'Wrote a draft for {len(rows)} student{"s" if len(rows) != 1 else ""}. Sent nothing until you say yes')],
+                   pending={'tool': 'propose_send_reminders', 'args': {'charge_ids': [r['charge_id'] for r in rows]}})
+
+
+def conversation_of(con, user_id: str) -> int:
+    row = con.execute("SELECT id FROM conversations WHERE kind = 'student_chat' AND user_id = ?", (user_id,)).fetchone()
+    if row:
+        return row['id']
+    return con.execute("INSERT INTO conversations (kind, user_id, owner, created_at) VALUES ('student_chat', ?, 'assistant', ?)", (user_id, iso(now()))).lastrowid
+
+
+def apply_send_reminders(con, user, args):
+    sent = []
+    with tx(con):
+        for cid in args['charge_ids']:
+            ch = con.execute("""SELECT c.*, u.name, u.student_no FROM charges c JOIN users u ON u.id = c.user_id WHERE c.id = ?""", (cid,)).fetchone()
+            if ch is None or ch['status'] != 'open':
+                continue  # a student who paid in the meantime is skipped
+            text = reminder_text(ch['name'], ch['amount'], parse(ch['due_date'] + 'T00:00:00'))
+            conv = conversation_of(con, ch['user_id'])
+            con.execute("INSERT INTO messages (conversation_id, sender, sender_name, body, data, created_at) VALUES (?,?,?,?,?,?)",
+                        (conv, 'assistant', 'Student Services', text, json.dumps({'kind': 'reminder'}), iso(now())))
+            con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)', (ch['user_id'], 'Tuition fee reminder', text, iso(now())))
+            audit(con, user, 'reminder.send', f"student {ch['student_no']}", f"Tuition fee reminder, {ch['amount']} THB")
+            sent.append(ch['name'])
+    t = now().strftime('%H:%M')
+    if not sent:
+        with tx(con):
+            audit(con, user, 'reminder.skipped', 'open charges', 'Every student had paid')
+        return Outcome('Nobody needed a reminder any more. I sent nothing.', [step('Request', 'Skipped every student: no open charge'), step('Audit', 'Logged the skipped call')])
+    return Outcome(f"Sent. {len(sent)} message{'s' if len(sent) != 1 else ''} went out: {', '.join(sent)}. Each student sees it in the chat and in the notifications. The audit log has your name and the time {t}.",
+                   [step('Request', f"Sent {len(sent)} message{'s' if len(sent) != 1 else ''}, one for each student"), step('Audit', 'Logged both messages with your staff ID')])
+
+
+# ------------------------------------------------------------------ registry
+def obj(props: dict, required: list[str] | None = None) -> dict:
+    return {'type': 'object', 'properties': props, 'required': required or [], 'additionalProperties': False}
+
+
+TOOLS: dict[str, ToolSpec] = {t.name: t for t in [
+    ToolSpec('find_free_rooms', 'Booking', ('student',), False, 'a room request',
+             'List free study rooms for a day. Needs the number of people and a day. Use before the student picks a room.',
+             obj({'people': {'type': 'integer', 'description': 'Group size, 1 to 12'}, 'date': {'type': 'string', 'description': 'Day as YYYY-MM-DD'},
+                  'part_of_day': {'type': 'string', 'enum': ['morning', 'afternoon', 'any']}}, ['people', 'date']), run_find_free_rooms),
+    ToolSpec('propose_booking', 'Booking', ('student',), True, 'a room booking',
+             'Propose a booking for a free room that the student picked. The booking is only made after the student says yes.',
+             obj({'room': {'type': 'string'}, 'date': {'type': 'string', 'description': 'YYYY-MM-DD'}, 'start': {'type': 'string', 'description': 'HH:MM'},
+                  'people': {'type': 'integer'}}, ['room', 'date', 'start', 'people']), run_propose_booking, apply_booking),
+    ToolSpec('my_bookings', 'Records', ('student',), False, 'the own bookings', 'List the upcoming bookings of the signed-in student.', obj({}), run_my_bookings),
+    ToolSpec('propose_cancel_booking', 'Booking', ('student',), True, 'a cancellation',
+             'Propose to cancel an upcoming booking of the student. It is only cancelled after the student says yes.',
+             obj({'room': {'type': 'string', 'description': 'Room name, or empty for the next booking'}}), run_propose_cancel, apply_cancel),
+    ToolSpec('my_balance', 'Records', ('student',), False, 'the own balance',
+             'Read the outstanding fee balance of the signed-in student. If the user asks about another student, pass that number in student_no. The tool refuses.',
+             obj({'student_no': {'type': 'string', 'description': 'Only if the user named a student number'}}), run_my_balance),
+    ToolSpec('list_unpaid_students', 'Records', ('staff',), False, 'the list of unpaid fees', 'List the students who have an open fee charge.', obj({}), run_list_unpaid),
+    ToolSpec('propose_record_payment', 'Request', ('staff',), True, 'a payment record',
+             'Propose to record a payment for one student after staff checked the slip. It is only written after the staff member says yes.',
+             obj({'student_no': {'type': 'string', 'description': 'Full student number'}}, ['student_no']), run_propose_record_payment, apply_record_payment),
+    ToolSpec('propose_send_reminders', 'Request', ('staff',), True, 'a fee reminder',
+             'Draft a fee reminder for every student who has not paid. The messages are only sent after the staff member says yes.', obj({}), run_propose_reminders, apply_send_reminders),
+]}
+
+
+def tools_for(role: str) -> list[ToolSpec]:
+    return [t for t in TOOLS.values() if role in t.roles]

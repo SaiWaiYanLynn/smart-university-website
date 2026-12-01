@@ -1,0 +1,117 @@
+"""The staff console: waiting chats, takeover, reply, release, queue and audit log."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from . import auth, engine
+from .common import audit, parse
+from .config import now
+from .db import db, iso, tx
+
+router = APIRouter(prefix='/api/staff', tags=['staff'])
+staff = auth.require_role('staff')
+
+REASONS = {'payment_slip': 'Payment slip sent for checking'}
+
+
+def ago(at: str) -> str:
+    minutes = int((now() - parse(at)).total_seconds() // 60)
+    if minutes < 1:
+        return 'just now'
+    if minutes < 60:
+        return f'{minutes} min ago'
+    hours = minutes // 60
+    return f'{hours} h ago' if hours < 24 else f'{hours // 24} days ago'
+
+
+def row_json(con, c) -> dict:
+    student = con.execute('SELECT name, student_no, initials FROM users WHERE id = ?', (c['user_id'],)).fetchone()
+    last = con.execute("SELECT body, sender FROM messages WHERE conversation_id = ? AND sender != 'system' ORDER BY id DESC LIMIT 1", (c['id'],)).fetchone()
+    return {'id': c['id'], 'student': student['name'], 'student_no': student['student_no'], 'initials': student['initials'], 'owner': c['owner'],
+            'reason': REASONS.get(c['reason'] or '', c['reason']), 'handed_at': c['handed_at'], 'ago': ago(c['handed_at'] or c['created_at']),
+            'preview': (last['body'][:90] if last else ''), 'channel': 'Web chat'}
+
+
+@router.get('/conversations')
+def conversations(user=Depends(staff)):
+    with db() as con:
+        rows = con.execute("SELECT * FROM conversations WHERE kind = 'student_chat' AND owner != 'assistant' ORDER BY handed_at DESC").fetchall()
+        return {'items': [row_json(con, c) for c in rows]}
+
+
+def load(con, conv_id: int):
+    c = con.execute("SELECT * FROM conversations WHERE id = ? AND kind = 'student_chat'", (conv_id,)).fetchone()
+    if c is None:
+        raise HTTPException(404, 'This conversation does not exist.')
+    return c
+
+
+@router.get('/conversations/{conv_id}')
+def conversation(conv_id: int, user=Depends(staff), after: int = 0):
+    with db() as con:
+        c = load(con, conv_id)
+        st = con.execute('SELECT name, student_no, program, year, initials FROM users WHERE id = ?', (c['user_id'],)).fetchone()
+        owner = con.execute('SELECT name FROM users WHERE id = ?', (c['staff_id'],)).fetchone() if c['staff_id'] else None
+        return {'id': c['id'], 'owner': c['owner'], 'owner_name': owner['name'] if owner else None, 'mine': c['staff_id'] == user['id'],
+                'student': dict(st), 'channel': 'Web chat', 'reason': REASONS.get(c['reason'] or '', c['reason']), 'handed_at': c['handed_at'],
+                'messages': engine.thread(con, c['id'], after)}
+
+
+@router.post('/conversations/{conv_id}/take')
+def take(conv_id: int, user=Depends(staff)):
+    with db() as con:
+        with tx(con):
+            c = load(con, conv_id)
+            if c['owner'] == 'assistant':
+                raise HTTPException(409, 'The assistant is handling this conversation.')
+            if c['owner'] == 'staff' and c['staff_id'] != user['id']:
+                raise HTTPException(409, 'Another staff member is handling this conversation.')
+            con.execute("UPDATE conversations SET owner = 'staff', staff_id = ? WHERE id = ?", (user['id'], conv_id))
+            audit(con, user, 'conversation.take', f'conversation {conv_id}', 'Staff took over the chat')
+    return {'ok': True}
+
+
+class ReplyIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.post('/conversations/{conv_id}/reply')
+def reply(conv_id: int, body: ReplyIn, user=Depends(staff)):
+    with db() as con:
+        c = load(con, conv_id)
+        if c['owner'] != 'staff' or c['staff_id'] != user['id']:
+            raise HTTPException(409, 'Take over the conversation before you reply.')
+        engine.add_message(con, conv_id, 'staff', f"{user['name']}, {user['unit']}", body.text.strip())
+        return {'messages': engine.thread(con, conv_id)[-1:]}
+
+
+@router.post('/conversations/{conv_id}/release')
+def release(conv_id: int, user=Depends(staff)):
+    with db() as con:
+        with tx(con):
+            c = load(con, conv_id)
+            if c['owner'] != 'staff' or c['staff_id'] != user['id']:
+                raise HTTPException(409, 'You are not handling this conversation.')
+            con.execute("UPDATE conversations SET owner = 'assistant', staff_id = NULL, reason = NULL, handed_at = NULL WHERE id = ?", (conv_id,))
+            engine.add_message(con, conv_id, 'system', None, 'Student Services released the conversation. The assistant is back.')
+            audit(con, user, 'conversation.release', f'conversation {conv_id}', 'Staff released the chat to the assistant')
+    return {'ok': True}
+
+
+@router.get('/queue')
+def queue(user=Depends(staff)):
+    with db() as con:
+        chats = con.execute("SELECT * FROM conversations WHERE kind = 'student_chat' AND owner != 'assistant' ORDER BY handed_at").fetchall()
+        reqs = con.execute("SELECT r.*, u.name FROM requests r JOIN users u ON u.id = r.user_id WHERE r.status IN ('submitted','under_review') ORDER BY r.submitted_at").fetchall()
+        items = [{'kind': 'chat', 'id': c['id'], 'title': f"{REASONS.get(c['reason'] or '', 'Chat')}: {con.execute('SELECT name FROM users WHERE id = ?', (c['user_id'],)).fetchone()['name']}",
+                  'state': 'Waiting for staff' if c['owner'] == 'waiting' else 'Staff handling', 'ago': ago(c['handed_at'] or c['created_at']), 'at': c['handed_at'] or c['created_at']} for c in chats]
+        items += [{'kind': 'request', 'id': r['id'], 'title': f"{r['id']}, {r['type']}: {r['name']}", 'state': 'Under review' if r['status'] == 'under_review' else 'Submitted',
+                   'ago': ago(r['submitted_at']), 'at': r['submitted_at']} for r in reqs]
+        items.sort(key=lambda i: i['at'])
+        return {'items': items, 'waiting_chats': sum(1 for c in chats if c['owner'] == 'waiting')}
+
+
+@router.get('/audit')
+def audit_log(user=Depends(staff), limit: int = 100):
+    with db() as con:
+        rows = con.execute('SELECT * FROM audit ORDER BY id DESC LIMIT ?', (min(limit, 300),)).fetchall()
+    return {'items': [{'id': r['id'], 'at': r['at'], 'time': parse(r['at']).strftime('%d %b, %H:%M'), 'actor': r['actor_name'], 'action': r['action'], 'target': r['target'], 'detail': r['detail']} for r in rows]}

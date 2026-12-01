@@ -1,0 +1,139 @@
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+const API = 'http://127.0.0.1:8100'
+
+test.beforeEach(async ({ request }) => {
+  await request.post(`${API}/api/demo/reset`)
+})
+
+async function signIn(page: Page, name: string) {
+  await page.goto('/login')
+  await page.getByRole('button', { name: new RegExp(name) }).click()
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'))
+}
+
+async function say(page: Page, text: string) {
+  await page.getByRole('textbox', { name: 'Message' }).fill(text)
+  await page.getByRole('button', { name: 'Send' }).click()
+}
+
+// Wait for the new page. The router keeps the old page for a moment, and a fast test would type into it.
+async function openAssistant(staff: Page) {
+  await staff.getByRole('navigation', { name: 'Staff console' }).getByRole('link', { name: 'Ask the assistant' }).click()
+  await expect(staff.getByRole('heading', { name: 'Ask the assistant' })).toBeVisible()
+}
+
+async function newUser(browser: Browser, name: string) {
+  const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:5174' })
+  const page = await ctx.newPage()
+  await signIn(page, name)
+  return page
+}
+
+test('S4: a student books a study room and cancels it', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await expect(page.getByRole('heading', { name: /Good morning, Wai Yan Lynn/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Ask assistant' }).click()
+  await say(page, 'I need a study room for my group on Thursday afternoon')
+  await expect(page.getByText('How many people? Reply with a number.')).toBeVisible()
+  await say(page, '6 people')
+  await expect(page.getByText('Reply with the name of the room.')).toBeVisible()
+  await say(page, 'Library Room B2')
+  await expect(page.getByText('Reply yes to confirm.')).toBeVisible()
+  await expect(page.getByText('Held no slot until you say yes')).toBeVisible()
+  await say(page, 'yes')
+  await expect(page.getByText(/^Booked\. Library Room B2/)).toBeVisible()
+  await expect(page.getByText('Logged the change with your student ID')).toBeVisible()
+
+  await page.getByRole('link', { name: 'My bookings', exact: true }).first().click()
+  await expect(page.getByRole('link', { name: 'Library Room B2' })).toBeVisible()
+  await page.getByRole('link', { name: 'Library Room B2' }).click()
+  await page.getByRole('button', { name: 'Cancel booking' }).first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep booking' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByRole('button', { name: 'Cancel booking' }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible()
+})
+
+test('S4 failure path: the slot is taken, the second student gets alternatives', async ({ page, browser }) => {
+  const john = await newUser(browser, 'John')
+  await signIn(page, 'Wai Yan Lynn')
+  for (const p of [page, john]) {
+    await p.goto('/assistant')
+    await say(p, 'room for 6 people on Thursday afternoon')
+    await expect(p.getByText('Reply with the name of the room.')).toBeVisible()
+    await say(p, 'Library Room B2')
+    await expect(p.getByText('Reply yes to confirm.')).toBeVisible()
+  }
+  await say(page, 'yes')
+  await expect(page.getByText(/^Booked\./)).toBeVisible()
+  await say(john, 'yes')
+  await expect(john.getByText(/was taken a moment ago/)).toBeVisible()
+})
+
+test('S1: a payment slip goes from the student to the record', async ({ page, browser }) => {
+  const staff = await newUser(browser, 'Siriporn')
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/assistant')
+  await page.getByRole('button', { name: 'Attach a sample payment slip' }).click()
+  await expect(page.getByAltText('The photo that you will send')).toBeVisible()
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('A staff member from Student Services will check your slip and reply here.')).toBeVisible()
+  await expect(page.getByText('While a staff member handles this conversation, the assistant is paused.')).toBeVisible()
+
+  await staff.getByRole('link', { name: /Conversations/ }).click()
+  await staff.getByText('Wai Yan Lynn').first().click()
+  await expect(staff.getByRole('button', { name: 'Take over' })).toBeVisible()
+  await staff.getByRole('button', { name: 'Take over' }).click()
+  await expect(staff.getByText('You are handling this conversation')).toBeVisible()
+  await say(staff, 'Thank you. The slip is correct.')
+  await expect(page.getByText('Thank you. The slip is correct.')).toBeVisible({ timeout: 15_000 })
+  await staff.getByRole('button', { name: 'Release back to assistant' }).click()
+
+  await openAssistant(staff)
+  await say(staff, "Wai Yan Lynn, ID 67111411, paid this semester's fee. Update the database.")
+  await expect(staff.getByText('Reply yes to do it.')).toBeVisible()
+  await say(staff, 'yes')
+  await expect(staff.getByText(/A payment of 12,500 THB is recorded for Wai Yan Lynn/)).toBeVisible()
+  await expect(staff.getByText('Logged the change with your staff ID')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Fees', exact: true }).click()
+  await expect(page.getByText('Paid, ').last()).toBeVisible()
+  await staff.getByRole('link', { name: 'Audit log' }).click()
+  await expect(staff.getByText('payment.record')).toBeVisible()
+})
+
+test('T2: staff send a fee reminder after a yes', async ({ browser }) => {
+  const staff = await newUser(browser, 'Siriporn')
+  const john = await newUser(browser, 'John')
+  await openAssistant(staff)
+  await say(staff, 'How many students have not paid the tuition fee yet?')
+  await expect(staff.getByText(/2 students have not paid/)).toBeVisible()
+  await say(staff, 'Send them a reminder.')
+  await expect(staff.getByText(/Reply yes to send it to both students\./)).toBeVisible()
+  await say(staff, 'Yes, send it.')
+  await expect(staff.getByText(/Sent\. 2 messages went out/)).toBeVisible()
+  await john.goto('/notifications')
+  await expect(john.getByText('Tuition fee reminder')).toBeVisible()
+  await john.goto('/assistant')
+  await expect(john.getByText(/Hello John\. Your tuition fee of 12,500 THB is due on 27 November/).first()).toBeVisible()
+})
+
+test('login: a wrong password shows the error and the tries left', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Username').fill('67111411')
+  await page.getByLabel('Password', { exact: true }).fill('wrong')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('alert')).toContainText('You have 2 tries left.')
+  await page.getByLabel('Username').fill('')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByText('Enter your username.')).toBeVisible()
+})
+
+test('a student cannot open the staff console', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/staff/queue')
+  await expect(page).toHaveURL(/\/dashboard/)
+})

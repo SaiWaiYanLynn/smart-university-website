@@ -1,0 +1,149 @@
+"""One turn of a chat with the assistant.
+
+The order of a turn: store the message, stop if a person owns the chat, hand a payment slip to staff,
+answer a yes or a no for a waiting write, or ask the brain. A write only runs after a yes, and the code decides that, not the model.
+"""
+import json
+import re
+import sqlite3
+from datetime import datetime
+
+from . import tools as T
+from .brains import BrainUnavailable, Context, LiveBrain, Reply, ScriptedBrain, ToolCall
+from .common import audit, parse
+from .config import now, settings
+from .db import iso, tx
+
+YES = re.compile(r"^\s*(yes|y|yeah|yep|yup|ok|okay|sure|confirm|go ahead|please do|do it|send it|book it|yes,? (please|send it|do it|book it|go ahead))\s*[.!]*\s*$", re.I)
+NO = re.compile(r"^\s*(no|nope|n|cancel|stop|don'?t|do not|not now|never mind|no,? (thanks|thank you|don'?t))\s*[.!]*\s*$", re.I)
+SLIP_REPLY = 'Thank you. A staff member from Student Services will check your slip and reply here.'
+PAUSED = 'While a staff member handles this conversation, the assistant is paused.'
+BUSY = 'The assistant is busy now. Try again in a minute, or ask Student Services for help.'
+
+
+def conversation(con, kind: str, user) -> sqlite3.Row:
+    row = con.execute('SELECT * FROM conversations WHERE kind = ? AND user_id = ?', (kind, user['id'])).fetchone()
+    if row:
+        return row
+    cid = con.execute('INSERT INTO conversations (kind, user_id, owner, created_at) VALUES (?,?,?,?)', (kind, user['id'], 'assistant', iso(now()))).lastrowid
+    return con.execute('SELECT * FROM conversations WHERE id = ?', (cid,)).fetchone()
+
+
+def add_message(con, conv_id: int, sender: str, name: str | None, body: str, *, file_id=None, trace=None, mode=None, data=None) -> int:
+    return con.execute(
+        'INSERT INTO messages (conversation_id, sender, sender_name, body, file_id, trace, mode, data, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+        (conv_id, sender, name, body, file_id, json.dumps(trace) if trace else None, mode, json.dumps(data) if data else None, iso(now()))).lastrowid
+
+
+def message_json(con, r) -> dict:
+    f = con.execute('SELECT id, name, mime FROM files WHERE id = ?', (r['file_id'],)).fetchone() if r['file_id'] else None
+    at = parse(r['created_at'])
+    data = json.loads(r['data']) if r['data'] else {}
+    return {'id': r['id'], 'sender': r['sender'], 'sender_name': r['sender_name'], 'body': r['body'], 'at': r['created_at'], 'time': at.strftime('%H:%M'),
+            'day': f'{at.strftime("%A")} {at.day} {at.strftime("%B")}', 'file': dict(f) if f else None, 'trace': json.loads(r['trace']) if r['trace'] else None,
+            'mode': r['mode'], 'pending': bool(data.get('pending')), 'kind': data.get('kind')}
+
+
+def thread(con, conv_id: int, after: int = 0) -> list[dict]:
+    rows = con.execute('SELECT * FROM messages WHERE conversation_id = ? AND id > ? ORDER BY id', (conv_id, after)).fetchall()
+    return [message_json(con, r) for r in rows]
+
+
+def history(con, conv_id: int) -> list[dict]:
+    rows = con.execute("SELECT sender, body, data FROM messages WHERE conversation_id = ? AND sender IN ('user','assistant') ORDER BY id DESC LIMIT 12", (conv_id,)).fetchall()
+    return [{'sender': r['sender'], 'body': r['body'], 'data': json.loads(r['data']) if r['data'] else None} for r in reversed(rows)]
+
+
+def brains() -> list:
+    mode = settings.assistant_mode
+    if mode == 'scripted':
+        return [ScriptedBrain()]
+    if mode == 'live':
+        return [LiveBrain()]
+    return [LiveBrain(), ScriptedBrain()] if settings.openrouter_api_key else [ScriptedBrain()]
+
+
+def hand_slip_to_staff(con, conv, user, file_id: int) -> None:
+    """A photo in the student chat is a payment slip. The assistant never reads it. A person decides."""
+    with tx(con):
+        con.execute("UPDATE conversations SET owner = 'waiting', reason = 'payment_slip', handed_at = ?, staff_id = NULL WHERE id = ?", (iso(now()), conv['id']))
+        add_message(con, conv['id'], 'assistant', 'Assistant', SLIP_REPLY, mode='rule', data={'kind': 'handoff'}, trace=[
+            T.step('Supervisor', 'Saw a photo in the chat and passed the chat to Student Services'),
+            T.step('Request', 'Did not read the photo. A person checks every slip'),
+            T.step('Audit', 'Logged the handoff with your student ID')])
+        add_message(con, conv['id'], 'system', None, PAUSED)
+        con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
+                    (user['id'], 'Payment slip received', 'A staff member is checking your slip. You get a message when it is done.', iso(now())))
+        audit(con, user, 'slip.received', f"conversation {conv['id']}", f'File {file_id}. Not read by the assistant')
+
+
+async def take_turn(con, kind: str, user, text: str, file_id: int | None = None) -> list[dict]:
+    conv = conversation(con, kind, user)
+    first = add_message(con, conv['id'], 'user', user['name'], text, file_id=file_id)
+    conv = con.execute('SELECT * FROM conversations WHERE id = ?', (conv['id'],)).fetchone()
+    if conv['owner'] != 'assistant':
+        return thread(con, conv['id'], first - 1)  # a person owns the chat, so the assistant stays silent
+    if file_id and kind == 'student_chat':
+        hand_slip_to_staff(con, conv, user, file_id)
+        return thread(con, conv['id'], first - 1)
+
+    pending = con.execute("SELECT * FROM pending_actions WHERE conversation_id = ? AND status = 'waiting' ORDER BY id DESC LIMIT 1", (conv['id'],)).fetchone()
+    if pending:
+        if YES.match(text):
+            return await run_pending(con, conv, user, pending, first)
+        con.execute("UPDATE pending_actions SET status = ? WHERE conversation_id = ? AND status = 'waiting'", ('declined' if NO.match(text) else 'dropped', conv['id']))
+        if NO.match(text):
+            add_message(con, conv['id'], 'assistant', 'Assistant', 'Nothing was changed.', mode='rule', trace=[T.step('Supervisor', 'You said no'), T.step('Audit', 'Wrote nothing')])
+            return thread(con, conv['id'], first - 1)
+
+    ctx = Context(user=dict(user), history=history(con, conv['id']), tools=T.tools_for(user['role']))
+    decision, used, note = None, None, None
+    for b in brains():
+        try:
+            decision, used = await b.decide(ctx), b
+            break
+        except BrainUnavailable as e:
+            note = str(e)
+    if decision is None:
+        add_message(con, conv['id'], 'assistant', 'Assistant', BUSY, mode='busy', data={'kind': 'busy'}, trace=[T.step('Supervisor', f'The model could not answer. {note}')])
+        return thread(con, conv['id'], first - 1)
+
+    trace_note = [T.step('Supervisor', f'The live model was not available ({note}). A scripted answer was used')] if used.mode == 'scripted' and note else []
+    if isinstance(decision, Reply):
+        if (decision.data or {}).get('expects') == 'people':
+            steps = [T.step('Supervisor', 'Chose the Booking agent for a room request'), T.step('Booking', 'Asked for the group size. Changed nothing')]
+        else:
+            steps = [T.step('Supervisor', 'Answered in the chat. No tool was needed')]
+        add_message(con, conv['id'], 'assistant', 'Assistant', decision.text, mode=used.mode, data=decision.data, trace=trace_note + steps)
+        return thread(con, conv['id'], first - 1)
+
+    assert isinstance(decision, ToolCall)
+    spec = T.TOOLS.get(decision.name)
+    if spec is None or user['role'] not in spec.roles:
+        with tx(con):
+            audit(con, user, 'blocked.tool', decision.name, f"Role {user['role']} cannot call this tool")
+        add_message(con, conv['id'], 'assistant', 'Assistant', 'I cannot do that with your account.', mode=used.mode, trace=trace_note + [
+            T.step('Supervisor', 'Removed a tool that your role cannot use'), T.step('Audit', 'Logged the blocked call with your ID')])
+        return thread(con, conv['id'], first - 1)
+    outcome = spec.run(con, user, decision.args)
+    data = dict(outcome.data or {})
+    if outcome.pending:
+        con.execute("UPDATE pending_actions SET status = 'dropped' WHERE conversation_id = ? AND status = 'waiting'", (conv['id'],))
+        con.execute('INSERT INTO pending_actions (conversation_id, tool, args, summary, created_at) VALUES (?,?,?,?,?)',
+                    (conv['id'], outcome.pending['tool'], json.dumps(outcome.pending['args']), outcome.text, iso(now())))
+        data['pending'] = True
+    add_message(con, conv['id'], 'assistant', 'Assistant', outcome.text, mode=used.mode, data=data or None, trace=trace_note + outcome.trace)
+    return thread(con, conv['id'], first - 1)
+
+
+async def run_pending(con, conv, user, pending, first: int) -> list[dict]:
+    spec = T.TOOLS[pending['tool']]
+    con.execute("UPDATE pending_actions SET status = 'done' WHERE id = ?", (pending['id'],))
+    try:
+        outcome = spec.apply(con, user, json.loads(pending['args']))
+    except Exception:  # a failed write must never look like a success
+        add_message(con, conv['id'], 'assistant', 'Assistant', 'Something went wrong and nothing was changed. Try again.', mode='rule',
+                    trace=[T.step('Supervisor', 'The write failed and was rolled back')])
+        return thread(con, conv['id'], first - 1)
+    add_message(con, conv['id'], 'assistant', 'Assistant', outcome.text, mode='rule', data=outcome.data, trace=[T.step('Supervisor', 'You said yes')] + outcome.trace)
+    return thread(con, conv['id'], first - 1)

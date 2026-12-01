@@ -1,0 +1,152 @@
+export type Role = 'student' | 'staff'
+
+export interface User {
+  id: string
+  name: string
+  role: Role
+  initials: string
+  username: string
+  email: string
+  student_no: string | null
+  program: string | null
+  year: number | null
+  unit: string | null
+}
+
+export interface Booking {
+  id: number
+  reference: string
+  room: string
+  place: string
+  date: string
+  weekday: string
+  start: string
+  end: string
+  time: string
+  people: number
+  status: 'confirmed' | 'cancelled' | 'completed'
+  start_at: string
+  when: string
+  access_code: string
+  booked_at: string
+}
+
+export interface RequestItem {
+  id: string
+  type: string
+  submitted: string
+  status: string
+  status_label: string
+}
+
+export interface Stat {
+  title: string
+  note: string
+}
+
+export interface Dashboard {
+  name: string
+  today: string
+  greeting: string
+  balance: { amount: number; note: string }
+  open_requests: { count: number; note: string }
+  next_booking: Stat
+  next_class: Stat
+  gpa: Stat
+  loans: Stat
+  requests: RequestItem[]
+  bookings: Booking[]
+}
+
+export interface Fees {
+  balance: number
+  slip_under_review: boolean
+  items: { id: number; description: string; amount: number; due: string; status: 'open' | 'paid'; paid_on: string | null }[]
+}
+
+export interface NotificationItem {
+  id: number
+  title: string
+  body: string
+  at: string
+  when: string
+  read: boolean
+}
+
+export interface TraceStep {
+  agent: string
+  text: string
+}
+
+export interface ChatMessage {
+  id: number
+  sender: 'user' | 'assistant' | 'staff' | 'system'
+  sender_name: string | null
+  body: string
+  at: string
+  time: string
+  day: string
+  file: { id: number; name: string; mime: string } | null
+  trace: TraceStep[] | null
+  mode: string | null
+  pending: boolean
+  kind: string | null
+}
+
+export interface ConversationState {
+  owner: 'assistant' | 'waiting' | 'staff'
+  staff_name: string | null
+  staff_unit: string | null
+  reason: string | null
+}
+
+export interface Thread {
+  conversation: ConversationState
+  messages: ChatMessage[]
+  mode: string
+  live: boolean
+}
+
+export interface StaffConversationRow {
+  id: number
+  student: string
+  student_no: string
+  initials: string
+  owner: 'waiting' | 'staff'
+  reason: string | null
+  handed_at: string | null
+  ago: string
+  preview: string
+  channel: string
+}
+
+export interface StaffConversation {
+  id: number
+  owner: 'assistant' | 'waiting' | 'staff'
+  owner_name: string | null
+  mine: boolean
+  student: { name: string; student_no: string; program: string; year: number; initials: string }
+  channel: string
+  reason: string | null
+  handed_at: string | null
+  messages: ChatMessage[]
+}
+
+export interface QueueItem {
+  kind: 'chat' | 'request'
+  id: number | string
+  title: string
+  state: string
+  ago: string
+  at: string
+}
+
+export interface AuditItem {
+  id: number
+  at: string
+  time: string
+  actor: string
+  action: string
+  target: string
+  detail: string
+}

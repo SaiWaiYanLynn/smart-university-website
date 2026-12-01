@@ -1,0 +1,64 @@
+# Thales University prototype
+
+A working prototype of the Smart University Website. The frontend is React and Vite. The backend is FastAPI with SQLite.
+All data is sample data about the fictional Thales University. The demo clock starts on Thursday 15 October 2026, 09:00, so the dates match the Figma designs.
+
+## Run it
+
+You need Node and uv. The first time, install the parts:
+
+```bash
+cd app/backend && uv sync
+cd ../frontend && npm install
+```
+
+Then start both servers with one command and open http://127.0.0.1:5173 :
+
+```bash
+app/dev.sh
+```
+
+Demo accounts (the password is `thales`): student Wai Yan Lynn `67111411`, student John `67111422`, staff Siriporn K. `siriporn.k`.
+The login page has a button for each account. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
+
+## The assistant
+
+Without a key, the assistant answers with fixed rules and labels every answer "Scripted demonstration". To use a live model:
+
+1. Make a free key at https://openrouter.ai/keys . The free tier allows 20 requests a minute and 50 a day for one account.
+2. Copy `backend/.env.example` to `backend/.env` and write the key in it.
+3. Test free models with the real tools: `cd backend && uv run python scripts/model_check.py --list`, then `--models a:free,b:free`. This uses 5 requests for each model.
+4. Write the best model in `.env` and restart the backend.
+
+`THALES_ASSISTANT_MODE=auto` tries the live model and uses a scripted answer when the model is busy. The answer carries the label, so nobody is misled.
+The code decides every write. The model proposes a change, and the change runs only when the next message of the user is a yes.
+
+## The three journeys
+
+| Journey | Steps |
+|---|---|
+| S4 book a study room | Sign in as Wai Yan Lynn, open Ask assistant, write "I need a study room for my group on Thursday afternoon", answer "6 people", pick a room, write yes. Open My bookings. Cancel the booking. |
+| S1 payment slip | As Wai Yan Lynn, attach the sample payment slip in the chat and send it. As Siriporn K., open Conversations, take over, reply, release. Open Ask the assistant and write "Wai Yan Lynn, ID 67111411, paid this semester's fee. Update the database.", then yes. Wai Yan Lynn sees Paid on Fees. |
+| T2 fee reminder | As Siriporn K., ask "How many students have not paid the tuition fee yet?", then "Send them a reminder.", then yes. Wai Yan Lynn and John see the reminder in Notifications and in the chat. |
+
+## Tests
+
+```bash
+cd app/backend && uv run pytest                 # rules, tools, the three journeys, the live brain with a fake model
+cd app/frontend && npx vitest run               # component tests
+cd app/frontend && npx playwright test          # the journeys in a real browser, on other ports and a fresh database
+```
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| `backend/thales` | The API: `db.py` (schema and sample data), `tools.py` (the tools of the agents), `brains.py` (scripted and live), `engine.py` (one chat turn), `routes_*.py` |
+| `frontend/src` | `pages` (the views), `components` (shared parts, chat, shells), `lib` (api, auth, theme, types), `index.css` (design tokens from Figma) |
+
+## Known limits
+
+- The full design has one supervisor and four agents. The prototype models each agent as a group of tools that one model call chooses from.
+- LINE and Telegram are in the Figma designs only. The prototype uses the web chat.
+- The sign-in is a mock. There is no Keycloak, and the demo password is shared.
+- Not built yet: dark-mode review, mobile layouts of the staff console (by decision), instructor and administrator views.

@@ -1,0 +1,60 @@
+from .conftest import sign_in
+
+
+def test_wrong_password_is_refused(client):
+    r = client.post('/api/login', json={'username': '67111411', 'password': 'nope'})
+    assert r.status_code == 401
+
+
+def test_calls_without_token_are_refused(client):
+    assert client.get('/api/dashboard').status_code == 401
+
+
+def test_staff_cannot_use_student_pages(client):
+    h = sign_in(client, 'siriporn.k')
+    assert client.get('/api/dashboard', headers=h).status_code == 403
+
+
+def test_dashboard_matches_the_sample_data(client):
+    h = sign_in(client)
+    d = client.get('/api/dashboard', headers=h).json()
+    assert d['name'] == 'Wai Yan Lynn'
+    assert d['today'] == 'Thursday 15 October 2026'
+    assert d['balance']['amount'] == 12500
+    assert d['open_requests']['count'] == 1
+    assert d['next_booking']['note'] == 'Learning Commons C2, 20 October'
+    assert d['balance']['note'] == 'Due 27 Nov'
+
+
+def test_cancel_opens_the_slot_again(client):
+    h = sign_in(client)
+    b = client.get('/api/bookings', headers=h).json()['items'][0]
+    r = client.post(f"/api/bookings/{b['id']}/cancel", headers=h)
+    assert r.status_code == 200 and r.json()['status'] == 'cancelled'
+    assert client.post(f"/api/bookings/{b['id']}/cancel", headers=h).status_code == 409
+    assert client.get('/api/bookings?tab=cancelled', headers=h).json()['counts']['cancelled'] == 1
+
+
+def test_a_student_cannot_cancel_the_booking_of_another(client):
+    h = sign_in(client, '67111422')
+    assert client.post('/api/bookings/1/cancel', headers=h).status_code == 404
+
+
+def test_three_wrong_tries_lock_the_account(client):
+    for left in (2, 1, 0):
+        r = client.post('/api/login', json={'username': '67111411', 'password': 'bad'})
+        assert r.status_code == 401 and r.json()['detail']['tries_left'] == left
+    r = client.post('/api/login', json={'username': '67111411', 'password': 'thales'})
+    assert r.status_code == 429
+
+
+def test_late_cancel_is_refused(client):
+    from thales.config import settings
+    h = sign_in(client)
+    old = settings.demo_start
+    settings.demo_start = '2026-10-20T09:00:00'  # one hour before the booking at 10:00
+    try:
+        r = client.post('/api/bookings/1/cancel', headers=h)
+    finally:
+        settings.demo_start = old
+    assert r.status_code == 409 and '2 hours' in r.json()['detail']

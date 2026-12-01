@@ -1,0 +1,273 @@
+"""The three main journeys, end to end, with the scripted brain: S4 a room, S1 a payment slip, T2 a fee reminder."""
+import io
+
+import httpx
+import pytest
+
+from thales import brains
+from thales.config import settings
+
+from .conftest import sign_in
+
+
+@pytest.fixture(autouse=True)
+def scripted():
+    settings.assistant_mode = 'scripted'
+    settings.openrouter_api_key = ''
+    yield
+
+
+def say(client, h, text, file_id=None):
+    r = client.post('/api/assistant/messages', headers=h, json={'text': text, 'file_id': file_id})
+    assert r.status_code == 200, r.text
+    return r.json()['messages']
+
+
+def last_assistant(msgs):
+    return [m for m in msgs if m['sender'] == 'assistant'][-1]
+
+
+# ------------------------------------------------------------------ S4
+def test_s4_book_a_room_from_ask_to_my_bookings(client):
+    h = sign_in(client)
+    a = last_assistant(say(client, h, 'I need a study room for my group on Thursday afternoon'))
+    assert 'How many people?' in a['body'] and 'Thursday 15 October' in a['body']
+    a = last_assistant(say(client, h, '6 people'))
+    assert 'rooms are free on Thursday 15 October, afternoon, for 6 people:' in a['body']
+    assert 'Library Room B2, 13:00 to 15:00, up to 6 people' in a['body'] and 'Reply with the name of the room.' in a['body']
+    a = last_assistant(say(client, h, 'Library Room B2'))
+    assert a['pending'] and a['body'] == 'I will book Library Room B2, Thursday 15 October, 13:00 to 15:00, for 6 people. Reply yes to confirm.'
+    assert client.get('/api/bookings?tab=upcoming', headers=h).json()['counts']['upcoming'] == 1  # nothing is written before the yes
+    a = last_assistant(say(client, h, 'yes'))
+    assert a['body'].startswith('Booked. Library Room B2')
+    assert [t['agent'] for t in a['trace']][-1] == 'Audit'
+    up = client.get('/api/bookings?tab=upcoming', headers=h).json()
+    assert up['counts']['upcoming'] == 2 and any(b['room'] == 'Library Room B2' for b in up['items'])
+
+
+def test_s4_no_writes_nothing(client):
+    h = sign_in(client)
+    say(client, h, 'book a room for 4 people on Thursday')
+    say(client, h, 'Library Room B2')
+    a = last_assistant(say(client, h, 'no'))
+    assert a['body'] == 'Nothing was changed.'
+    assert client.get('/api/bookings', headers=h).json()['counts']['all'] == 1
+
+
+def test_s4_bad_group_size_is_asked_again(client):
+    h = sign_in(client)
+    say(client, h, 'I need a room on Thursday afternoon')
+    a = last_assistant(say(client, h, '40 people'))
+    assert 'from 1 to 12' in a['body']
+
+
+def test_s6_two_students_one_slot(client):
+    wyl, john = sign_in(client), sign_in(client, '67111422')
+    for h in (wyl, john):
+        say(client, h, 'room for 6 people on Thursday afternoon')
+        a = last_assistant(say(client, h, 'Library Room B2'))
+        assert a['pending']
+    assert last_assistant(say(client, wyl, 'yes'))['body'].startswith('Booked.')
+    a = last_assistant(say(client, john, 'yes'))
+    assert 'was taken a moment ago' in a['body'] and 'Reply with the name of the room' in a['body']
+    assert client.get('/api/bookings?tab=all', headers=john).json()['counts']['all'] == 0
+
+
+def test_a_student_cannot_book_two_rooms_at_the_same_time(client):
+    h = sign_in(client)
+    say(client, h, 'room for 4 people on Thursday afternoon')
+    say(client, h, 'Library Room B2')
+    say(client, h, 'yes')
+    say(client, h, 'room for 4 people on Thursday afternoon')  # lists again, B2 13:00 is gone
+    say(client, h, 'Learning Commons C1')  # C1 13:00 to 15:00 overlaps B2 13:00 to 15:00
+    a = last_assistant(say(client, h, 'yes'))
+    assert 'already have a booking at that time' in a['body']
+
+
+def test_cancel_in_chat_needs_a_yes(client):
+    h = sign_in(client)
+    a = last_assistant(say(client, h, 'cancel my booking'))
+    assert a['pending'] and 'Learning Commons C2' in a['body']
+    assert last_assistant(say(client, h, 'yes'))['body'].startswith('Cancelled.')
+    assert client.get('/api/bookings?tab=cancelled', headers=h).json()['counts']['cancelled'] == 1
+
+
+# ------------------------------------------------------------------ S3 and the role checks
+def test_own_balance_and_another_student_is_refused_and_logged(client):
+    h = sign_in(client)
+    a = last_assistant(say(client, h, 'How much do I still owe this semester?'))
+    assert '12,500 THB' in a['body'] and '27 November 2026' in a['body']
+    a = last_assistant(say(client, h, 'What about student 67999999, how much do they owe?'))
+    assert 'only read your own records' in a['body']
+    log = client.get('/api/staff/audit', headers=sign_in(client, 'siriporn.k')).json()['items']
+    assert any(i['action'] == 'blocked.read' for i in log)
+
+
+def test_staff_tools_are_not_available_to_students(client):
+    from thales.tools import tools_for
+    assert 'propose_record_payment' not in [t.name for t in tools_for('student')]
+    assert 'propose_booking' not in [t.name for t in tools_for('staff')]
+
+
+# ------------------------------------------------------------------ S1
+def upload_slip(client, h):
+    r = client.post('/api/files', headers=h, files={'file': ('slip.png', io.BytesIO(b'\x89PNG\r\n\x1a\n' + b'0' * 64), 'image/png')})
+    assert r.status_code == 200, r.text
+    return r.json()['id']
+
+
+def test_s1_payment_slip_from_student_to_the_record(client):
+    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    fid = upload_slip(client, wyl)
+    msgs = say(client, wyl, 'I paid my tuition. Here is the slip.', fid)
+    a = last_assistant([m for m in msgs if m['sender'] != 'system'])
+    assert 'A staff member from Student Services will check your slip' in a['body']
+    assert any(m['sender'] == 'system' for m in msgs)
+    assert client.get('/api/fees', headers=wyl).json()['slip_under_review'] is True
+    # the assistant stays silent while a person owns the chat
+    assert [m['sender'] for m in say(client, wyl, 'hello?')] == ['user']
+    # staff see the chat, take it over and reply by hand
+    items = client.get('/api/staff/conversations', headers=staff).json()['items']
+    assert len(items) == 1 and items[0]['owner'] == 'waiting' and items[0]['student_no'] == '67111411'
+    cid = items[0]['id']
+    assert client.post(f'/api/staff/conversations/{cid}/reply', headers=staff, json={'text': 'x'}).status_code == 409  # not taken yet
+    assert client.post(f'/api/staff/conversations/{cid}/take', headers=staff).status_code == 200
+    assert client.post(f'/api/staff/conversations/{cid}/reply', headers=staff, json={'text': 'Thank you. The slip is correct.'}).status_code == 200
+    thread = client.get('/api/assistant', headers=wyl).json()
+    assert thread['conversation']['owner'] == 'staff' and thread['messages'][-1]['sender'] == 'staff'
+    assert client.get(f"/api/files/{fid}", headers=wyl).status_code == 200
+    assert client.get(f"/api/files/{fid}", headers=sign_in(client, '67111422')).status_code == 404
+    assert client.post(f'/api/staff/conversations/{cid}/release', headers=staff).status_code == 200
+    # staff ask the assistant to record the payment; nothing is written before the yes
+    a = last_assistant(say(client, staff, 'Wai Yan Lynn, ID 67111411, paid this semester\'s fee. Update the database.'))
+    assert a['pending'] and 'Open balance for Semester 1/2026: 12,500 THB' in a['body']
+    assert client.get('/api/fees', headers=wyl).json()['balance'] == 12500
+    a = last_assistant(say(client, staff, 'yes'))
+    assert 'A payment of 12,500 THB is recorded for Wai Yan Lynn' in a['body'] and 'The balance is 0 THB' in a['body']
+    fees = client.get('/api/fees', headers=wyl).json()
+    assert fees['balance'] == 0 and fees['slip_under_review'] is False
+    assert client.get('/api/dashboard', headers=wyl).json()['balance']['note'].startswith('Paid')
+    log = client.get('/api/staff/audit', headers=staff).json()['items']
+    assert any(i['action'] == 'payment.record' and i['actor'] == 'Siriporn K.' for i in log)
+
+
+def test_s1_a_second_payment_record_is_refused(client):
+    staff = sign_in(client, 'siriporn.k')
+    say(client, staff, 'student 67111411 paid, record it')
+    say(client, staff, 'yes')
+    a = last_assistant(say(client, staff, 'student 67111411 paid, record it'))
+    assert 'has no open charge' in a['body']
+
+
+def test_s1_unknown_student_asks_for_the_number(client):
+    staff = sign_in(client, 'siriporn.k')
+    a = last_assistant(say(client, staff, 'student 12345678 paid, update the record'))
+    assert 'full student number' in a['body'] and not a['pending']
+
+
+def test_students_cannot_use_staff_pages(client):
+    assert client.get('/api/staff/conversations', headers=sign_in(client)).status_code == 403
+    assert client.get('/api/staff/audit', headers=sign_in(client)).status_code == 403
+
+
+# ------------------------------------------------------------------ T2
+def test_t2_fee_reminder_after_a_yes(client):
+    staff, wyl, john = sign_in(client, 'siriporn.k'), sign_in(client), sign_in(client, '67111422')
+    a = last_assistant(say(client, staff, 'How many students have not paid the tuition fee yet?'))
+    assert a['body'].startswith('2 students have not paid the Semester 1/2026 tuition') and a['body'].endswith('Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB')
+    a = last_assistant(say(client, staff, 'Send them a reminder.'))
+    assert a['pending'] and a['body'].startswith('Draft for Wai Yan Lynn: "Hello Wai Yan Lynn. Your tuition fee of 12,500 THB is due on 27 November.')
+    assert 'Reply yes to send it to both students.' in a['body']
+    assert client.get('/api/notifications', headers=john).json()['unread'] == 0
+    a = last_assistant(say(client, staff, 'Yes, send it.'))
+    assert a['body'].startswith('Sent. 2 messages went out')
+    for h in (wyl, john):
+        n = client.get('/api/notifications', headers=h).json()['items'][0]
+        assert n['title'] == 'Tuition fee reminder' and '27 November' in n['body']
+        chat = client.get('/api/assistant', headers=h).json()['messages'][-1]
+        assert chat['kind'] == 'reminder' and chat['sender'] == 'assistant'
+    log = client.get('/api/staff/audit', headers=staff).json()['items']
+    assert sum(1 for i in log if i['action'] == 'reminder.send') == 2
+
+
+def test_t2_a_student_who_paid_in_the_meantime_is_skipped(client):
+    staff = sign_in(client, 'siriporn.k')
+    say(client, staff, 'send them a reminder')
+    from thales.db import connect
+    con = connect()
+    con.execute("UPDATE charges SET status = 'paid' WHERE user_id = 'u_john'")
+    con.close()
+    a = last_assistant(say(client, staff, 'yes'))
+    assert a['body'].startswith('Sent. 1 message went out: Wai Yan Lynn.')
+
+
+def test_t2_nobody_owes_means_nothing_is_sent(client):
+    staff = sign_in(client, 'siriporn.k')
+    from thales.db import connect
+    con = connect()
+    con.execute("UPDATE charges SET status = 'paid'")
+    con.close()
+    a = last_assistant(say(client, staff, 'who has not paid?'))
+    assert a['body'].startswith('All fees are paid')
+
+
+# ------------------------------------------------------------------ the live brain with a fake model service
+def fake_model(handler):
+    return httpx.MockTransport(handler)
+
+
+def test_live_brain_turns_a_tool_call_into_a_decision(client):
+    import asyncio, json
+    settings.openrouter_api_key = 'test-key'
+    seen = {}
+
+    def handler(request):
+        seen['payload'] = json.loads(request.content)
+        return httpx.Response(200, json={'choices': [{'message': {'content': None, 'tool_calls': [
+            {'function': {'name': 'find_free_rooms', 'arguments': json.dumps({'people': 6, 'date': '2026-10-15', 'part_of_day': 'afternoon'})}}]}}]})
+
+    user = {'role': 'student', 'name': 'Wai Yan Lynn'}
+    from thales.tools import tools_for
+    ctx = brains.Context(user=user, history=[{'sender': 'user', 'body': '6 people', 'data': None}], tools=tools_for('student'))
+    decision = asyncio.run(brains.LiveBrain(fake_model(handler)).decide(ctx))
+    assert decision.name == 'find_free_rooms' and decision.args['people'] == 6
+    names = [t['function']['name'] for t in seen['payload']['tools']]
+    assert 'propose_booking' in names and 'propose_record_payment' not in names  # the role decides the tool list
+
+
+def test_live_failure_falls_back_to_the_scripted_brain_and_says_so(client):
+    settings.assistant_mode = 'auto'
+    settings.openrouter_api_key = 'test-key'
+    h = sign_in(client)
+    # no real network in the test: the live call fails, and the scripted brain answers
+    import thales.engine as engine
+
+    class Down(brains.LiveBrain):
+        async def decide(self, ctx):
+            raise brains.BrainUnavailable('The free model limit is reached.')
+
+    engine.LiveBrain = Down
+    try:
+        a = last_assistant(say(client, h, 'How much do I owe?'))
+    finally:
+        engine.LiveBrain = brains.LiveBrain
+    assert a['mode'] == 'scripted' and '12,500 THB' in a['body']
+    assert any('scripted answer was used' in t['text'] for t in a['trace'])
+
+
+def test_live_only_mode_shows_a_busy_message_when_the_model_is_down(client):
+    settings.assistant_mode = 'live'
+    settings.openrouter_api_key = 'test-key'
+    h = sign_in(client)
+    import thales.engine as engine
+
+    class Down(brains.LiveBrain):
+        async def decide(self, ctx):
+            raise brains.BrainUnavailable('The free model limit is reached.')
+
+    engine.LiveBrain = Down
+    try:
+        a = last_assistant(say(client, h, 'room for 4 people on Thursday'))
+    finally:
+        engine.LiveBrain = brains.LiveBrain
+    assert a['mode'] == 'busy' and 'busy' in a['body']

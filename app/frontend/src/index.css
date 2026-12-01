@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Design tokens. Values come from the Semantic collection of the Figma library (Light and Dark modes). */
+:root {
+  --background: #FAFAFA; --surface: #FFFFFF; --surface-muted: #F4F4F5; --border: #E4E4E7; --border-strong: #71717A;
+  --foreground: #18181B; --muted-foreground: #52525B;
+  --primary: #0F766E; --primary-hover: #115E59; --primary-foreground: #FFFFFF; --primary-subtle: #F0FDFA; --primary-subtle-foreground: #115E59;
+  --secondary: #27272A; --secondary-hover: #3F3F46; --secondary-foreground: #FFFFFF;
+  --accent: #A3E635; --accent-hover: #BEF264; --accent-foreground: #1A2E05;
+  --success: #15803D; --success-foreground: #FFFFFF; --success-subtle: #DCFCE7; --success-subtle-foreground: #166534;
+  --warning: #B45309; --warning-foreground: #FFFFFF; --warning-subtle: #FEF3C7; --warning-subtle-foreground: #92400E;
+  --destructive: #B91C1C; --destructive-hover: #991B1B; --destructive-foreground: #FFFFFF; --destructive-subtle: #FEE2E2; --destructive-subtle-foreground: #991B1B;
+  --info: #1D4ED8; --info-foreground: #FFFFFF; --info-subtle: #DBEAFE; --info-subtle-foreground: #1E40AF;
+  --focus-ring: #0D9488; --scrim: rgb(9 9 11 / 0.5);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.08); --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.12);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --background: #09090B; --surface: #18181B; --surface-muted: #27272A; --border: #27272A; --border-strong: #71717A;
+  --foreground: #FAFAFA; --muted-foreground: #A1A1AA;
+  --primary: #2DD4BF; --primary-hover: #5EEAD4; --primary-foreground: #09090B; --primary-subtle: #042F2E; --primary-subtle-foreground: #99F6E4;
+  --secondary: #E4E4E7; --secondary-hover: #D4D4D8; --secondary-foreground: #18181B;
+  --accent: #A3E635; --accent-hover: #BEF264; --accent-foreground: #1A2E05;
+  --success: #4ADE80; --success-foreground: #09090B; --success-subtle: #052E16; --success-subtle-foreground: #86EFAC;
+  --warning: #FBBF24; --warning-foreground: #09090B; --warning-subtle: #451A03; --warning-subtle-foreground: #FCD34D;
+  --destructive: #F87171; --destructive-hover: #FCA5A5; --destructive-foreground: #09090B; --destructive-subtle: #450A0A; --destructive-subtle-foreground: #FCA5A5;
+  --info: #60A5FA; --info-foreground: #09090B; --info-subtle: #172554; --info-subtle-foreground: #93C5FD;
+  --focus-ring: #2DD4BF; --scrim: rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background); --color-surface: var(--surface); --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border); --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground); --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-foreground: var(--primary-foreground);
+  --color-primary-subtle: var(--primary-subtle); --color-primary-subtle-foreground: var(--primary-subtle-foreground);
+  --color-secondary: var(--secondary); --color-secondary-hover: var(--secondary-hover); --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent); --color-accent-hover: var(--accent-hover); --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success); --color-success-foreground: var(--success-foreground); --color-success-subtle: var(--success-subtle); --color-success-subtle-foreground: var(--success-subtle-foreground);
+  --color-warning: var(--warning); --color-warning-foreground: var(--warning-foreground); --color-warning-subtle: var(--warning-subtle); --color-warning-subtle-foreground: var(--warning-subtle-foreground);
+  --color-destructive: var(--destructive); --color-destructive-hover: var(--destructive-hover); --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle); --color-destructive-subtle-foreground: var(--destructive-subtle-foreground);
+  --color-info: var(--info); --color-info-foreground: var(--info-foreground); --color-info-subtle: var(--info-subtle); --color-info-subtle-foreground: var(--info-subtle-foreground);
+  --color-focus-ring: var(--focus-ring);
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px;
+  --shadow-sm: var(--shadow-sm); --shadow-md: var(--shadow-md);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Text styles of the Figma library: body, heading, label and overline. */
+@utility text-body-12 { font-size: 12px; line-height: 1.5; font-weight: 400; }
+@utility text-body-14 { font-size: 14px; line-height: 1.5; font-weight: 400; }
+@utility text-body-16 { font-size: 16px; line-height: 1.5; font-weight: 400; }
+@utility text-heading-20 { font-size: 20px; line-height: 1.2; font-weight: 600; }
+@utility text-heading-24 { font-size: 24px; line-height: 1.2; font-weight: 600; }
+@utility text-heading-32 { font-size: 32px; line-height: 1.2; font-weight: 600; }
+@utility text-heading-40 { font-size: 40px; line-height: 1.2; font-weight: 600; }
+@utility text-label-12 { font-size: 12px; line-height: 1.5; font-weight: 600; }
+@utility text-label-14 { font-size: 14px; line-height: 1.5; font-weight: 600; }
+@utility text-label-16 { font-size: 16px; line-height: 1.5; font-weight: 600; }
+@utility text-overline-12 { font-size: 12px; line-height: 1.5; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+
+html { font-family: var(--font-sans); background: var(--background); color: var(--foreground); }
+body { margin: 0; min-height: 100vh; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+button { font: inherit; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

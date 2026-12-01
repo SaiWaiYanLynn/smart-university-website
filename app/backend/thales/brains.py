@@ -1,0 +1,226 @@
+"""The brain decides what to do with a message: answer in plain text, or call one tool.
+
+ScriptedBrain follows fixed rules. It is the fallback and the brain of the automated tests.
+LiveBrain asks a model on OpenRouter. Both return the same kind of decision, so the engine does not care which one it has.
+"""
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+import httpx
+
+from .common import long_day
+from .config import now, settings
+from .tools import ToolSpec
+
+WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+
+
+@dataclass
+class Reply:
+    text: str
+    data: dict | None = None
+
+
+@dataclass
+class ToolCall:
+    name: str
+    args: dict
+
+
+class BrainUnavailable(Exception):
+    """The model cannot answer now: a limit, a timeout or an error."""
+
+
+@dataclass
+class Context:
+    user: dict
+    history: list[dict]  # {'sender', 'body', 'data'}, oldest first, the last one is the new message
+    tools: list[ToolSpec]
+
+    @property
+    def text(self) -> str:
+        return self.history[-1]['body']
+
+    @property
+    def last_assistant(self) -> dict | None:
+        for m in reversed(self.history[:-1]):
+            if m['sender'] == 'assistant':
+                return m
+        return None
+
+
+# ------------------------------------------------------------------ helpers for the scripted brain
+def parse_when(text: str) -> tuple[str | None, str]:
+    """Finds a day and a part of the day in a text. The day is YYYY-MM-DD, or None."""
+    t = text.lower()
+    today = now().replace(hour=0, minute=0, second=0, microsecond=0)
+    part = 'afternoon' if 'afternoon' in t else 'morning' if 'morning' in t else 'any'
+    m = re.search(r'\b(20\d\d-\d\d-\d\d)\b', t)
+    if m:
+        return m.group(1), part
+    if 'tomorrow' in t:
+        return (today + timedelta(days=1)).strftime('%Y-%m-%d'), part
+    if 'today' in t or 'tonight' in t:
+        return today.strftime('%Y-%m-%d'), part
+    for i, name in enumerate(WEEKDAYS):
+        if name in t:
+            ahead = (i - today.weekday()) % 7
+            return (today + timedelta(days=ahead)).strftime('%Y-%m-%d'), part
+    return None, part
+
+
+def parse_people(text: str) -> int | None:
+    t = text.lower()
+    m = re.search(r'\b(\d{1,2})\s*(people|persons|students|of us|pax)\b', t) or re.fullmatch(r'\s*(\d{1,2})\s*[.!]?\s*', t)
+    if m:
+        return int(m.group(1))
+    words = {'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8}
+    m = re.search(r'\b(' + '|'.join(words) + r')\s*(people|persons|students)\b', t)
+    return words[m.group(1)] if m else None
+
+
+def recent_when(history: list[dict]) -> tuple[str | None, str]:
+    for m in reversed(history):
+        if m['sender'] == 'user':
+            day, part = parse_when(m['body'])
+            if day:
+                return day, part
+    return None, 'any'
+
+
+def find_room_name(text: str) -> str | None:
+    t = text.lower()
+    for key in ('library room b2', 'library room b4', 'learning commons c1', 'learning commons c2', 'b2', 'b4', 'c1', 'c2'):
+        if re.search(r'\b' + re.escape(key) + r'\b', t):
+            return key
+    return None
+
+
+class ScriptedBrain:
+    mode = 'scripted'
+
+    async def decide(self, ctx: Context):
+        return self.staff(ctx) if ctx.user['role'] == 'staff' else self.student(ctx)
+
+    def student(self, ctx: Context):
+        text, t = ctx.text, ctx.text.lower()
+        last = ctx.last_assistant
+        ldata = (last or {}).get('data') or {}
+        people = parse_people(text)
+        # The student answers the question about the group size.
+        if ldata.get('expects') == 'people' and people:
+            return ToolCall('find_free_rooms', {'people': people, 'date': ldata.get('date'), 'part_of_day': ldata.get('part', 'any')})
+        # The student picks a room from the last list.
+        room = find_room_name(text)
+        if room and ldata.get('listing'):
+            for item in ldata['listing']:
+                if room in item['room'].lower() or room == item['room_id'].lower():
+                    return ToolCall('propose_booking', {'room': item['room'], 'date': item['date'], 'start': item['start'], 'people': item['people']})
+            return Reply('That room is not in the list. Reply with the name of a room from the list.', ldata)
+        if re.search(r'\bcancel\b', t):
+            return ToolCall('propose_cancel_booking', {'room': find_room_name(text) or ''})
+        if re.search(r'\b(my bookings?|my reservations?|what (have|did) i booked)\b', t):
+            return ToolCall('my_bookings', {})
+        if re.search(r'\b(owe|balance|tuition|fees?)\b', t):
+            other = re.findall(r'\b\d{8}\b', text)
+            return ToolCall('my_balance', {'student_no': other[0] if other else ''})
+        if re.search(r'\b(room|book|study|space|reserve)\b', t):
+            day, part = parse_when(text)
+            if day is None:
+                d2, p2 = recent_when(ctx.history)
+                day, part = d2, (part if part != 'any' else p2)
+            if day is None:
+                return Reply('I can book that. Which day do you need the room? For example: Thursday afternoon.')
+            if not people:
+                return Reply(f'I can book that. {long_day(datetime.fromisoformat(day))}. How many people? Reply with a number.', {'expects': 'people', 'date': day, 'part': part})
+            return ToolCall('find_free_rooms', {'people': people, 'date': day, 'part_of_day': part})
+        return Reply('I can help with study rooms, your bookings and your fee balance. What do you need?')
+
+    def staff(self, ctx: Context):
+        t = ctx.text.lower()
+        ids = re.findall(r'\b\d{8}\b', ctx.text)
+        if re.search(r'\b(remind|reminder)\b', t):
+            return ToolCall('propose_send_reminders', {})
+        if re.search(r'\b(not paid|unpaid|haven.?t paid|late|owe|overdue)\b', t) or re.search(r'\bwho\b.*\bpaid\b', t):
+            return ToolCall('list_unpaid_students', {})
+        if ids and re.search(r'\b(paid|payment|record|update|database)\b', t):
+            return ToolCall('propose_record_payment', {'student_no': ids[0]})
+        if re.search(r'\b(paid|payment|record)\b', t):
+            return Reply('Which student paid? Write the full student number, for example 67111411.')
+        return Reply('I can list the students who have not paid, send a fee reminder, and record a payment after you checked a slip. What do you need?')
+
+
+# ------------------------------------------------------------------ the live brain
+SYSTEM = """You are the assistant of Thales University, a fictional university. You help {role}s in a short chat.
+Rules:
+- Write plain text only. No markdown, no bullet symbols, no emoji. Keep every answer short.
+- Today is {today}. The user is {name}, role {role}.
+- Use a tool for every fact and every action. Never invent rooms, times, balances, students or amounts.
+- A tool that starts with propose_ only proposes. The system asks the user for a yes. Never say that something is done after a propose_ tool.
+- If a needed detail is missing, ask one short question. For a room you need the number of people and the day.
+- To find free rooms, call find_free_rooms. When the user picks a room from the last list, call propose_booking with the date, start time and people of that list.
+- You never read payment slips. A person decides about money.
+- If the user asks for something that no tool can do, say so in one sentence and name what you can do.
+{state}"""
+
+
+def to_openai_tool(t: ToolSpec) -> dict:
+    return {'type': 'function', 'function': {'name': t.name, 'description': t.description, 'parameters': t.parameters}}
+
+
+class LiveBrain:
+    mode = 'live'
+    url = 'https://openrouter.ai/api/v1/chat/completions'
+
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None):
+        self.transport = transport
+
+    def messages(self, ctx: Context) -> list[dict]:
+        last = ctx.last_assistant
+        state = ''
+        if last and (last.get('data') or {}).get('listing'):
+            state = 'Last list of free rooms (use it when the user picks a room): ' + json.dumps(last['data']['listing'])
+        elif last and (last.get('data') or {}).get('expects') == 'people':
+            state = 'You asked for the group size. The day is ' + str(last['data'].get('date')) + ' and the part of the day is ' + str(last['data'].get('part')) + '.'
+        system = SYSTEM.format(role=ctx.user['role'], today=long_day(now()) + f' {now().year}', name=ctx.user['name'], state=state)
+        msgs = [{'role': 'system', 'content': system}]
+        for m in ctx.history[-10:]:
+            if m['sender'] == 'user':
+                msgs.append({'role': 'user', 'content': m['body']})
+            elif m['sender'] == 'assistant':
+                msgs.append({'role': 'assistant', 'content': m['body']})
+        return msgs
+
+    async def decide(self, ctx: Context):
+        if not settings.openrouter_api_key:
+            raise BrainUnavailable('No model key is set.')
+        payload = {'model': settings.openrouter_model, 'messages': self.messages(ctx), 'tools': [to_openai_tool(t) for t in ctx.tools],
+                   'tool_choice': 'auto', 'temperature': 0.2, 'max_tokens': 400}
+        headers = {'Authorization': f'Bearer {settings.openrouter_api_key}', 'HTTP-Referer': 'https://localhost', 'X-Title': 'Thales University prototype'}
+        try:
+            async with httpx.AsyncClient(transport=self.transport, timeout=40) as client:
+                res = await client.post(self.url, json=payload, headers=headers)
+        except httpx.HTTPError as e:
+            raise BrainUnavailable(f'The model did not answer: {e.__class__.__name__}') from e
+        if res.status_code == 429:
+            raise BrainUnavailable('The free model limit is reached.')
+        if res.status_code >= 400:
+            raise BrainUnavailable(f'The model service answered {res.status_code}.')
+        try:
+            msg = res.json()['choices'][0]['message']
+        except (KeyError, IndexError, ValueError) as e:
+            raise BrainUnavailable('The model answer had an unexpected shape.') from e
+        calls = msg.get('tool_calls') or []
+        if calls:
+            fn = calls[0]['function']
+            try:
+                args = json.loads(fn.get('arguments') or '{}')
+            except json.JSONDecodeError as e:
+                raise BrainUnavailable('The model sent broken tool arguments.') from e
+            return ToolCall(fn['name'], args if isinstance(args, dict) else {})
+        content = (msg.get('content') or '').strip()
+        if not content:
+            raise BrainUnavailable('The model sent an empty answer.')
+        return Reply(content)
