@@ -1,0 +1,23 @@
+flowchart TD
+  S(["Student is signed in"]) --> A["Open Ask the assistant<br/>and ask for a study room"]
+  A --> D1{"Assistant<br/>available?"}
+  D1 -- No --> X1["Busy message: try again<br/>or ask a person"]
+  D1 -- Yes --> B["Assistant asks the group size"]
+  B --> D2{"Valid<br/>number?"}
+  D2 -- No --> X2["Ask again with an example"]
+  D2 -- Yes --> D3{"Rooms<br/>free?"}
+  D3 -- No --> X3["Offer the next free period"]
+  D3 -- Yes --> C["List free rooms as plain text"]
+  C --> C2["Student picks a room<br/>Assistant asks for a yes"]
+  C2 --> D4{"Student<br/>says yes?"}
+  D4 -- No --> X4["Write nothing<br/>Offer other rooms"]
+  D4 -- Yes --> D5{"Room still<br/>free?"}
+  D5 -- No --> X5["Say it is gone<br/>List the closest alternatives"]
+  D5 -- Yes --> E["Save the booking and an audit record<br/>Confirm room, day and time"]
+  E --> F["My bookings shows the booking"]
+  F --> D6{"Cancel it?"}
+  D6 -- No --> Z(["End"])
+  D6 -- Yes --> G["Dialog: Keep booking or Cancel booking"]
+  G --> H["Booking shows Cancelled<br/>The slot is open again"]
+  classDef bad fill:#FDECEC,stroke:#B42318,color:#7A1A12;
+  class X1,X2,X3,X4,X5 bad;

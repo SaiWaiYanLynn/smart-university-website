@@ -1,0 +1,22 @@
+flowchart TD
+  S(["Student has paid"]) --> A["Student sends the slip photo<br/>in Ask the assistant"]
+  A --> B["Assistant does not read the photo<br/>It hands the chat to staff and stays silent"]
+  B --> C["Staff open Conversations<br/>and take over the chat"]
+  C --> D1{"Slip<br/>correct?"}
+  D1 -- No --> X1["Staff reply by hand<br/>and ask for a new slip"]
+  D1 -- Yes --> E["Staff reply by hand: slip received<br/>Student reads the reply"]
+  E --> F["Staff open Ask the assistant<br/>and ask to record the payment"]
+  F --> D2{"Assistant<br/>available?"}
+  D2 -- No --> X2["Console shows busy<br/>Staff try again"]
+  D2 -- Yes --> D3{"One student<br/>found?"}
+  D3 -- No --> X3["Ask for the full student number<br/>Write nothing"]
+  D3 -- Yes --> D4{"Open charge<br/>exists?"}
+  D4 -- No --> X4["Say there is no open charge<br/>Show the last payment"]
+  D4 -- Yes --> G["Show student, charge and amount<br/>Ask for a yes"]
+  G --> D5{"Staff<br/>say yes?"}
+  D5 -- No --> X5["Write nothing"]
+  D5 -- Yes --> H["Write the payment record<br/>and an audit record together"]
+  H --> I["Assistant confirms the new balance"]
+  I --> J["Student opens Fees<br/>The balance shows Paid"]
+  classDef bad fill:#FDECEC,stroke:#B42318,color:#7A1A12;
+  class X1,X2,X3,X4,X5 bad;

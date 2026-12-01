@@ -1,0 +1,19 @@
+flowchart TD
+  S(["Staff are signed in"]) --> A["Open Ask the assistant<br/>and ask who has not paid"]
+  A --> D1{"Assistant<br/>available?"}
+  D1 -- No --> X1["Console shows busy<br/>Staff try again"]
+  D1 -- Yes --> D2{"Does anyone<br/>owe a fee?"}
+  D2 -- No --> X2["Say all fees are paid<br/>End"]
+  D2 -- Yes --> B["List the students and the amount"]
+  B --> C["Staff ask to send a reminder"]
+  C --> D["Show the draft and the channel of each student<br/>Ask for a yes"]
+  D --> D3{"Staff<br/>say yes?"}
+  D3 -- No --> X3["Send nothing"]
+  D3 -- Yes --> E["Send one message to each student<br/>Write an audit record"]
+  E --> F["Assistant confirms how many were sent"]
+  F --> D4{"Student already<br/>paid?"}
+  D4 -- Yes --> X4["Skip that student<br/>Say so in the confirmation"]
+  D4 -- No --> G["Student sees the reminder<br/>in notifications and in the chat"]
+  G --> H["Student can reply with a slip<br/>The slip flow starts"]
+  classDef bad fill:#FDECEC,stroke:#B42318,color:#7A1A12;
+  class X1,X2,X3,X4 bad;
