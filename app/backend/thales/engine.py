@@ -20,7 +20,8 @@ POLITE = {'please', 'go', 'do', 'it', 'that', 'this', 'the', 'thanks', 'thank', 
 ACTION = {'propose_booking': ({'book'}, {'room', 'booking'}),
           'propose_cancel_booking': ({'cancel'}, {'room', 'booking'}),
           'propose_record_payment': ({'record', 'update'}, {'payment', 'database'}),
-          'propose_send_reminders': ({'send'}, {'them', 'reminder', 'reminders'})}
+          'propose_send_reminders': ({'send'}, {'them', 'reminder', 'reminders'}),
+          'propose_request': ({'request', 'submit', 'order', 'send'}, {'document', 'transcript', 'certificate', 'letter', 'card'})}
 NO = re.compile(r"^\s*(no|nope|n|cancel|stop|don'?t|do not|not now|never mind|no,? (thanks|thank you|don'?t))\s*[.!]*\s*$", re.I)
 SLIP_REPLY = 'Thank you. A staff member from Student Services will check your slip and reply here.'
 PAUSED = 'While a staff member handles this conversation, the assistant is paused.'
@@ -59,7 +60,7 @@ def message_json(con, r) -> dict:
     data = json.loads(r['data']) if r['data'] else {}
     return {'id': r['id'], 'sender': r['sender'], 'sender_name': r['sender_name'], 'body': r['body'], 'at': r['created_at'], 'time': at.strftime('%H:%M'),
             'day': f'{at.strftime("%A")} {at.day} {at.strftime("%B")}', 'file': dict(f) if f else None, 'trace': json.loads(r['trace']) if r['trace'] else None,
-            'mode': r['mode'], 'pending': bool(data.get('pending')), 'kind': data.get('kind')}
+            'mode': r['mode'], 'pending': bool(data.get('pending')), 'kind': data.get('kind'), 'source': data.get('source')}
 
 
 def thread(con, conv_id: int, after: int = 0) -> list[dict]:

@@ -3,15 +3,13 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import auth
+from . import auth, documents, handbook
 from .common import audit, day_label, parse, time_range, when_label
 from .config import now
 from .db import db, iso, tx
 
 router = APIRouter(prefix='/api', tags=['student'])
 student = auth.require_role('student')
-
-STATUS_LABEL = {'under_review': 'Under review', 'ready': 'Ready', 'collected': 'Collected', 'submitted': 'Submitted'}
 
 
 def booking_json(r) -> dict:
@@ -32,9 +30,9 @@ def bookings_of(con, uid: str) -> list[dict]:
 
 
 def requests_of(con, uid: str) -> list[dict]:
-    rows = con.execute('SELECT * FROM requests WHERE user_id = ? ORDER BY submitted_at DESC', (uid,)).fetchall()
+    rows = con.execute('SELECT * FROM requests WHERE user_id = ? ORDER BY submitted_at DESC, id DESC', (uid,)).fetchall()
     return [{'id': r['id'], 'type': r['type'], 'submitted': day_label(parse(r['submitted_at'])) + ' ' + str(parse(r['submitted_at']).year),
-             'status': r['status'], 'status_label': STATUS_LABEL[r['status']]} for r in rows]
+             'status': r['status'], 'status_label': documents.STATUS_LABEL[r['status']]} for r in rows]
 
 
 @router.get('/dashboard')
@@ -156,8 +154,10 @@ def request_detail(request_id: str, user=Depends(student)):
         r = con.execute('SELECT * FROM requests WHERE id = ? AND user_id = ?', (request_id, user['id'])).fetchone()
         if r is None:
             raise HTTPException(404, 'This request does not exist, or it is not yours.')
-        events = con.execute('SELECT status, at FROM request_events WHERE request_id = ? ORDER BY at', (request_id,)).fetchall()
-    reached = {e['status']: e['at'] for e in events}
-    return {'id': r['id'], 'type': r['type'], 'status': r['status'], 'status_label': STATUS_LABEL[r['status']], 'copies': r['copies'],
-            'delivery': r['delivery'], 'fee': r['fee'], 'channel': r['channel'], 'submitted_at': r['submitted_at'],
-            'steps': [{'status': k, 'label': STATUS_LABEL[k], 'at': reached.get(k)} for k in ('submitted', 'under_review', 'ready', 'collected')]}
+        return documents.detail_json(con, r)
+
+
+@router.get('/handbook')
+def read_handbook():
+    """Public: a guest can read the rules."""
+    return {'title': handbook.TITLE, 'sections': [{k: s[k] for k in ('number', 'chapter', 'title', 'text')} for s in handbook.SECTIONS]}

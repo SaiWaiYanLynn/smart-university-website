@@ -6,7 +6,7 @@ import { Banner, Button, DemoLabel } from '../components/ui'
 import { api, ApiError, dropSession, tokenStore } from '../lib/api'
 import type { ChatMessage, Thread } from '../lib/types'
 
-const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'Show my bookings']
+const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'What documents do I need for my visa renewal?', 'I need 2 copies of my transcript']
 
 async function upload(file: File): Promise<number> {
   const form = new FormData()
@@ -66,7 +66,7 @@ export default function Assistant() {
             <MessageList messages={messages} typing={send.isPending} empty={
               <div className="max-w-sm text-center">
                 <p className="text-heading-20 text-foreground">How can I help?</p>
-                <p className="mt-1 text-body-14 text-muted-foreground">Ask about study rooms, your bookings or your fees. Type yes to confirm a change.</p>
+                <p className="mt-1 text-body-14 text-muted-foreground">Book a room, request a document, check your fees or ask about a rule. Type yes to confirm a change.</p>
                 <div className="mt-4 flex flex-col gap-2">{SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send.mutate({ text: s, file: null })} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div>
               </div>} />
           )}
@@ -76,7 +76,7 @@ export default function Assistant() {
               <p>The assistant is paused. Write here and a staff member reads it. This chat updates by itself.</p></Banner></div>
           )}
           <Composer onSend={(text, file) => send.mutateAsync({ text, file })} disabled={send.isPending || !t} allowPhoto sampleSlip
-            placeholder="Ask about rooms or fees" note={paused ? undefined : 'Send a photo of your payment slip and a staff member will check it.'} />
+            placeholder="Ask about rooms, documents, fees or rules" note={paused ? undefined : 'Send a photo of your payment slip and a staff member will check it.'} />
         </section>
         <aside className="space-y-4" aria-label="Details">
           <TracePanel trace={lastTrace} />

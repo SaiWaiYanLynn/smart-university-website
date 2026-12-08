@@ -212,3 +212,29 @@ test('audit log: staff filter the refused calls and search', async ({ page, brow
   await staff.getByRole('searchbox').fill('nothing like this')
   await expect(staff.getByText('No record matches')).toBeVisible()
 })
+
+test('a rule answer links to its handbook section', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/assistant')
+  await say(page, 'What documents do I need for my visa renewal?')
+  await page.getByRole('link', { name: 'Read section 7.3 in the Handbook' }).click()
+  await expect(page.getByRole('heading', { name: '7.3 Student visa renewal' })).toBeInViewport()
+})
+
+test('a document request goes from the student chat to staff and back', async ({ page, browser }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/assistant')
+  await say(page, 'I need 2 copies of my transcript')
+  await expect(page.getByText('Reply yes to submit.')).toBeVisible()
+  await say(page, 'yes')
+  await expect(page.getByText(/Your reference is REQ-2026-0482/)).toBeVisible()
+  const staff = await newUser(browser, 'Siriporn')
+  await staff.getByRole('link', { name: /REQ-2026-0482/ }).click()
+  for (const action of ['Start review', 'Mark ready']) {
+    await staff.getByRole('button', { name: action }).click()
+    await staff.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+    await expect(staff.getByRole('dialog')).toBeHidden()
+  }
+  await page.goto('/notifications')
+  await expect(page.getByText('Your document is ready')).toBeVisible()
+})

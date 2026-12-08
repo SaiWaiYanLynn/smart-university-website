@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import auth, engine
+from . import auth, documents, engine
 from .common import audit, parse
 from .config import now
 from .db import db, iso, tx
@@ -103,13 +103,45 @@ def release(conv_id: int, user=Depends(staff)):
 def queue(user=Depends(staff)):
     with db() as con:
         chats = con.execute("SELECT * FROM conversations WHERE kind = 'student_chat' AND owner != 'assistant' ORDER BY handed_at").fetchall()
-        reqs = con.execute("SELECT r.*, u.name FROM requests r JOIN users u ON u.id = r.user_id WHERE r.status IN ('submitted','under_review') ORDER BY r.submitted_at").fetchall()
+        reqs = con.execute("SELECT r.*, u.name FROM requests r JOIN users u ON u.id = r.user_id WHERE r.status != 'collected' ORDER BY r.submitted_at").fetchall()
         items = [{'kind': 'chat', 'id': c['id'], 'title': f"{REASONS.get(c['reason'] or '', 'Chat')}: {con.execute('SELECT name FROM users WHERE id = ?', (c['user_id'],)).fetchone()['name']}",
                   'state': 'Waiting for staff' if c['owner'] == 'waiting' else 'Staff handling', 'ago': ago(c['handed_at'] or c['created_at']), 'at': c['handed_at'] or c['created_at']} for c in chats]
-        items += [{'kind': 'request', 'id': r['id'], 'title': f"{r['id']}, {r['type']}: {r['name']}", 'state': 'Under review' if r['status'] == 'under_review' else 'Submitted',
+        items += [{'kind': 'request', 'id': r['id'], 'title': f"{r['id']}, {r['type']}: {r['name']}", 'state': documents.STATUS_LABEL[r['status']],
                    'ago': ago(r['submitted_at']), 'at': r['submitted_at']} for r in reqs]
         items.sort(key=lambda i: i['at'])
         return {'items': items, 'waiting_chats': sum(1 for c in chats if c['owner'] == 'waiting')}
+
+
+def load_request(con, request_id: str):
+    r = con.execute('SELECT r.*, u.name, u.student_no FROM requests r JOIN users u ON u.id = r.user_id WHERE r.id = ?', (request_id,)).fetchone()
+    if r is None:
+        raise HTTPException(404, 'This request does not exist.')
+    return r
+
+
+def staff_request_json(con, r) -> dict:
+    return documents.detail_json(con, r) | {'student': r['name'], 'student_no': r['student_no'], 'next_action': documents.NEXT_ACTION.get(r['status'])}
+
+
+@router.get('/requests/{request_id}')
+def request_detail(request_id: str, user=Depends(staff)):
+    with db() as con:
+        return staff_request_json(con, load_request(con, request_id))
+
+
+class AdvanceIn(BaseModel):
+    expected: str  # the state that the staff member saw
+
+
+@router.post('/requests/{request_id}/advance')
+def advance_request(request_id: str, body: AdvanceIn, user=Depends(staff)):
+    with db() as con:
+        with tx(con):
+            r = load_request(con, request_id)
+            if r['status'] != body.expected or r['status'] == 'collected':
+                raise HTTPException(409, 'The request changed in the meantime. Look at it again.')
+            documents.advance(con, user, r)
+        return staff_request_json(con, load_request(con, request_id))
 
 
 @router.get('/audit')

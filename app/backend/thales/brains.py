@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
+from . import handbook
 from .common import long_day
 from .config import now, settings
 from .tools import ToolSpec
@@ -98,6 +99,27 @@ def find_room_name(text: str) -> str | None:
     return None
 
 
+DOCUMENT_WORDS = (('payment_letter', r'payment letter|tuition letter'), ('transcript', r'transcript'),
+                  ('certificate', r'certificate'), ('id_card', r'id card|student card'))
+
+
+def is_rule_question(text: str) -> bool:
+    """A question about how something works, and not an order to do it."""
+    t = text.lower().strip()
+    asks = t.endswith('?') or re.match(r'(how|what|when|where|which|can|could|is|are|do|does|may|if)\b', t) or re.search(r'\b(rule|policy|handbook)\b', t)
+    own_record = re.search(r'\b(owe|balance|my (tuition|fees?)|(show|list|what are) my (bookings?|requests?)|status of my|where is my)\b', t)
+    wants_room_now = parse_when(t)[0] or parse_people(t)
+    return bool(asks and not own_record and not wants_room_now)
+
+
+def find_document(text: str) -> tuple[str | None, int]:
+    t = text.lower()
+    key = next((k for k, pattern in DOCUMENT_WORDS if re.search(pattern, t)), None)
+    words = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5}
+    m = re.search(r'\b(\d{1,2}|one|two|three|four|five)\s+(copies|copy|transcripts|certificates)\b', t)
+    return key, (words.get(m.group(1)) or int(m.group(1))) if m else 1
+
+
 class ScriptedBrain:
     mode = 'scripted'
 
@@ -119,6 +141,13 @@ class ScriptedBrain:
                 if room in item['room'].lower() or room == item['room_id'].lower():
                     return ToolCall('propose_booking', {'room': item['room'], 'date': item['date'], 'start': item['start'], 'people': item['people']})
             return Reply('That room is not in the list. Reply with the name of a room from the list.', ldata)
+        if is_rule_question(text) and handbook.search(text):
+            return ToolCall('search_handbook', {'query': text})
+        if re.search(r'\b(my requests?|my documents?|where is my|status of my)\b', t):
+            return ToolCall('my_requests', {})
+        document, copies = find_document(text)
+        if document and re.search(r'\b(request|need|get|order|want|apply|replace|lost)\b', t):
+            return ToolCall('propose_request', {'document': document, 'copies': copies})
         if re.search(r'\bcancel\b', t):
             return ToolCall('propose_cancel_booking', {'room': find_room_name(text) or ''})
         if re.search(r'\b(my bookings?|my reservations?|what (have|did) i booked)\b', t):
@@ -138,11 +167,15 @@ class ScriptedBrain:
             return ToolCall('find_free_rooms', {'people': people, 'date': day, 'part_of_day': part})
         if ldata.get('expects') == 'people':
             return Reply('I need the number of people as a number from 1 to 12, for example 4.', ldata)
-        return Reply('I can help with study rooms, your bookings and your fee balance. What do you need?')
+        if is_rule_question(text):
+            return ToolCall('search_handbook', {'query': text})  # it says openly that it found no rule
+        return Reply('I can help with study rooms, documents, your fee balance and the rules in the Student Handbook. What do you need?')
 
     def staff(self, ctx: Context):
         t = ctx.text.lower()
         ids = re.findall(r'\b\d{8}\b', ctx.text)
+        if is_rule_question(ctx.text) and handbook.search(ctx.text) and not re.search(r'\b(who|students|remind)', t):
+            return ToolCall('search_handbook', {'query': ctx.text})
         if re.search(r'\b(remind|reminder)\b', t):
             return ToolCall('propose_send_reminders', {})
         if re.search(r'\b(not paid|unpaid|haven.?t paid|late|owe|overdue)\b', t) or re.search(r'\bwho\b.*\bpaid\b', t):
@@ -164,6 +197,7 @@ Rules:
 - A tool that starts with propose_ only proposes. The system asks the user for a yes. Never say that something is done after a propose_ tool.
 - If a needed detail is missing, ask one short question. For a room you need the number of people and the day.
 - To find free rooms, call find_free_rooms. When the user picks a room from the last list, call propose_booking with the date, start time and people of that list.
+- For a question about a rule, a price, a deadline or a procedure, call search_handbook. Never answer such a question from your own knowledge.
 - You never read payment slips. A person decides about money.
 - If the user asks for something that no tool can do, say so in one sentence and name what you can do.
 {state}"""

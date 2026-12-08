@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Callable
 
+from . import documents, handbook
 from .common import audit, day_label, long_day, parse
 from .config import now
 from .db import iso, tx
@@ -348,6 +349,54 @@ def apply_send_reminders(con, user, args):
                    [step('Request', f"Sent {len(sent)} message{'s' if len(sent) != 1 else ''}, one for each student"), step('Audit', 'Logged both messages with your staff ID')])
 
 
+# ------------------------------------------------------------------ rules
+def run_search_handbook(con, user, args):
+    spec = TOOLS['search_handbook']
+    section = handbook.search(str(args.get('query') or ''))
+    steps = [supervisor(spec), step('Knowledge', f'Searched the {handbook.TITLE}')]
+    if section is None:
+        return Outcome(f'I did not find a rule about that in the {handbook.TITLE}, so I will not guess. Student Services can help you.',
+                       steps + [step('Knowledge', 'Found no matching section. Gave no answer from memory')])
+    return Outcome(f"{section['text']}\nSource: {handbook.TITLE}, section {section['number']}, {section['title']}.",
+                   steps + [step('Knowledge', f"Quoted section {section['number']}")], {'source': section['number']})
+
+
+# ------------------------------------------------------------------ documents
+def run_propose_request(con, user, args):
+    spec = TOOLS['propose_request']
+    key = args.get('document')
+    if key not in documents.DOCUMENTS:
+        return Outcome('Which document do you need: an official transcript, an enrollment certificate, a tuition payment letter or a new student ID card?',
+                       [supervisor(spec), step('Request', 'Asked which document. Changed nothing')])
+    try:
+        copies = int(args.get('copies') or 1)
+    except (TypeError, ValueError):
+        copies = 0
+    if not 1 <= copies <= 5:
+        return Outcome('I can request 1 to 5 copies. How many do you need?', [supervisor(spec), step('Request', 'The number of copies was not valid. Changed nothing')])
+    fee = documents.fee_label(key, copies)
+    return Outcome(f'I will request: {documents.title(key, copies)}. Fee: {fee[0].lower() + fee[1:]}. Collect it at the Registrar. Reply yes to submit.',
+                   [supervisor(spec), step('Request', 'Held the request until you say yes')], pending={'tool': 'propose_request', 'args': {'document': key, 'copies': copies}})
+
+
+def apply_request(con, user, args):
+    with tx(con):
+        rid = documents.create(con, user, args['document'], args['copies'])
+    return Outcome(f'Submitted. Your reference is {rid}. You find it in My requests.',
+                   [step('Request', 'Wrote the request in one transaction'), step('Audit', 'Logged the change with your student ID')])
+
+
+def run_my_requests(con, user, args):
+    spec = TOOLS['my_requests']
+    rows = con.execute("SELECT * FROM requests WHERE user_id = ? AND status != 'collected' ORDER BY submitted_at DESC, id DESC", (user['id'],)).fetchall()
+    audit(con, user, 'read.requests', f"student {user['student_no']}", 'Own requests')
+    steps = [supervisor(spec), step('Records', 'Read your requests, read only'), step('Audit', 'Logged the read with your student ID')]
+    if not rows:
+        return Outcome('You have no open request.', steps)
+    lines = '\n'.join(f"{r['id']}, {r['type']}: {documents.STATUS_LABEL[r['status']]}" for r in rows)
+    return Outcome(f"Your open requests:\n{lines}", steps)
+
+
 # ------------------------------------------------------------------ registry
 def obj(props: dict, required: list[str] | None = None) -> dict:
     return {'type': 'object', 'properties': props, 'required': required or [], 'additionalProperties': False}
@@ -369,6 +418,14 @@ TOOLS: dict[str, ToolSpec] = {t.name: t for t in [
     ToolSpec('my_balance', 'Records', ('student',), False, 'the own balance',
              'Read the outstanding fee balance of the signed-in student. If the user asks about another student, pass that number in student_no. The tool refuses.',
              obj({'student_no': {'type': 'string', 'description': 'Only if the user named a student number'}}), run_my_balance),
+    ToolSpec('search_handbook', 'Knowledge', ('student', 'staff'), False, 'a rule question',
+             'Answer a question about a rule, a price, a deadline or a procedure from the Student Handbook. Pass the question of the user in query.',
+             obj({'query': {'type': 'string'}}, ['query']), run_search_handbook),
+    ToolSpec('propose_request', 'Request', ('student',), True, 'a document request',
+             'Propose a request for a university document. It is only submitted after the student says yes.',
+             obj({'document': {'type': 'string', 'enum': ['transcript', 'certificate', 'payment_letter', 'id_card']}, 'copies': {'type': 'integer', 'description': '1 to 5'}}, ['document']),
+             run_propose_request, apply_request),
+    ToolSpec('my_requests', 'Records', ('student',), False, 'the own requests', 'List the open document requests of the signed-in student and their state.', obj({}), run_my_requests),
     ToolSpec('list_unpaid_students', 'Records', ('staff',), False, 'the list of unpaid fees', 'List the students who have an open fee charge.', obj({}), run_list_unpaid),
     ToolSpec('propose_record_payment', 'Request', ('staff',), True, 'a payment record',
              'Propose to record a payment for one student after staff checked the slip. It is only written after the staff member says yes.',

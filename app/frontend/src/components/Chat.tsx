@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { CheckCircle2, Paperclip, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { tokenStore } from '../lib/api'
 import type { ChatMessage, TraceStep } from '../lib/types'
 import { Button } from './ui'
@@ -45,6 +46,7 @@ function Bubble({ m }: { m: ChatMessage }) {
         m.mode === 'busy' && 'border-warning bg-warning-subtle')}>
         {m.file && <AuthImage id={m.file.id} alt="The photo that was sent" className="mb-2 max-h-56 rounded-md" />}
         {m.body}
+        {m.source && <Link to={`/handbook#s-${m.source}`} className="mt-2 block text-label-12 text-primary underline underline-offset-2">Read section {m.source} in the Handbook</Link>}
       </div>
       <p className="mt-1 flex items-center gap-2 text-body-12 text-muted-foreground">
         {m.time}

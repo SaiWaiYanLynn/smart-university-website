@@ -5,9 +5,9 @@ import { buttonClass, Card, DemoLabel } from '../components/ui'
 
 const STATS = [['9', 'Programs, from bachelor to MBA'], ['4', 'Faculties on one campus'], ['9,800', 'Students from 31 countries'], ['420', 'Academic and support staff']]
 const SERVICES = [
-  { icon: MessageCircle, title: 'Ask the assistant', text: 'Ask about your fees and your bookings in plain words.' },
+  { icon: MessageCircle, title: 'Ask the assistant', text: 'Ask about rules, fees and bookings. A rule answer names its handbook section.' },
   { icon: CalendarCheck, title: 'Book a study room', text: 'Reserve a room in one conversation. Nothing is booked before you say yes.' },
-  { icon: ClipboardList, title: 'Follow your requests', text: 'See each step of a transcript or certificate request.' },
+  { icon: ClipboardList, title: 'Request documents', text: 'Ask for a transcript or certificate in chat and follow every step.' },
 ]
 const PROGRAMS = [
   ['BSc Information and Communication Technology', 'Undergraduate, 4 years', 'Software, networks and data systems.'],
@@ -29,7 +29,7 @@ export default function Home() {
       <header className="sticky top-0 z-40 border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 md:px-6">
           <Logo />
-          <div className="flex items-center gap-2"><ThemeButton /><Link to="/login" className={buttonClass('primary')}>Log in</Link></div>
+          <div className="flex items-center gap-2"><Link to="/handbook" className={`${buttonClass('ghost')} max-sm:hidden`}>Handbook</Link><ThemeButton /><Link to="/login" className={buttonClass('primary')}>Log in</Link></div>
         </div>
       </header>
       <main>
@@ -86,7 +86,7 @@ export default function Home() {
         </div>
       </main>
       <footer className="border-t border-border bg-surface">
-        <p className={`${wrap} py-6 text-body-12 text-muted-foreground`}>Thales University is fictional. This is a student prototype with sample data.</p>
+        <p className={`${wrap} py-6 text-body-12 text-muted-foreground`}>Thales University is fictional. This is a student prototype with sample data. <Link to="/handbook" className="text-primary underline">Student Handbook</Link></p>
       </footer>
     </div>
   )

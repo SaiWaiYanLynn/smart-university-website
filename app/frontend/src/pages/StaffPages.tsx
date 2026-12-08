@@ -19,9 +19,9 @@ export function Queue() {
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading the queue" /> : q.data.items.length === 0 ? (
           <EmptyState title="Nothing waits for you">New chats and requests show here.</EmptyState>
         ) : (
-          <ResponsiveTable rows={q.data.items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => i.kind === 'chat' && navigate(`/staff/conversations/${i.id}`)} columns={[
-            { header: 'Item', cell: (i) => i.kind === 'chat' ? <Link to={`/staff/conversations/${i.id}`} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> : i.title },
-            { header: 'State', cell: (i) => <StatusPill tone={i.state === 'Waiting for staff' ? 'warning' : i.state === 'Staff handling' ? 'info' : 'neutral'}>{i.state}</StatusPill> },
+          <ResponsiveTable rows={q.data.items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => navigate(i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`)} columns={[
+            { header: 'Item', cell: (i) => <Link to={i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`} onClick={(e) => e.stopPropagation()} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> },
+            { header: 'State', cell: (i) => <StatusPill tone={i.state === 'Waiting for staff' ? 'warning' : i.state === 'Staff handling' ? 'info' : i.state === 'Ready' ? 'success' : 'neutral'}>{i.state}</StatusPill> },
             { header: 'Waiting', cell: (i) => <span className="text-muted-foreground">{i.ago}</span> }]} />
         )}
       </div>

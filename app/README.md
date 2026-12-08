@@ -33,6 +33,8 @@ Without a key, the assistant answers with fixed rules and labels every answer "S
 `THALES_ASSISTANT_MODE=auto` tries the live model and uses a scripted answer when the model is busy. The answer carries the label, so nobody is misled.
 The code decides every write. The model proposes a change, and the change runs only when the next message of the user is a yes.
 
+The assistant also answers rule questions from the Student Handbook (`backend/thales/handbook.py`) and names the section. It also submits document requests, and staff move each request through its states from the queue.
+
 ## The three journeys
 
 | Journey | Steps |
@@ -59,6 +61,7 @@ cd app/frontend && npx playwright test          # the journeys in a real browser
 ## Known limits
 
 - The full design has one supervisor and four agents. The prototype models each agent as a group of tools that one model call chooses from.
+- The handbook search matches keywords. The full design uses vector search over real documents.
 - LINE and Telegram are in the Figma designs only. The prototype uses the web chat.
 - The sign-in is a mock. There is no Keycloak, and the demo password is shared.
-- Not built yet: dark-mode review, mobile layouts of the staff console (by decision), instructor and administrator views.
+- Not built: instructor and administrator views. The staff console is made for desktop and tablet.

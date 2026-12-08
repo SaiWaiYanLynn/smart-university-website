@@ -35,6 +35,7 @@ const LINKS = [
   { to: '/fees', label: 'Fees' },
   { to: '/requests', label: 'My requests' },
   { to: '/bookings', label: 'My bookings' },
+  { to: '/handbook', label: 'Handbook' },
 ]
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>

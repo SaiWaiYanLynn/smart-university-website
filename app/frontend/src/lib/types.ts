@@ -91,6 +91,7 @@ export interface ChatMessage {
   mode: string | null
   pending: boolean
   kind: string | null
+  source?: string | null
 }
 
 export interface ConversationState {
@@ -162,4 +163,15 @@ export interface RequestDetail {
   channel: string
   submitted_at: string
   steps: { status: string; label: string; at: string | null }[]
+}
+
+export interface StaffRequest extends RequestDetail {
+  student: string
+  student_no: string
+  next_action: string | null
+}
+
+export interface Handbook {
+  title: string
+  sections: { number: string; chapter: string; title: string; text: string }[]
 }

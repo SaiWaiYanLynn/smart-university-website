@@ -320,3 +320,44 @@ def test_a_time_that_started_cannot_be_booked(client):
     finally:
         settings.demo_start = old
     assert 'already started' in out.text and out.pending is None
+
+
+# ------------------------------------------------------------------ rules and documents
+@pytest.mark.parametrize('question, section', [
+    ('What documents do I need for my student visa renewal?', '7.3'),
+    ('How late can I cancel a booking?', '5.2'),
+    ('What is the attendance rule?', '2.1'),
+    ('How much is a transcript?', '6.2'),
+    ('When is the tuition payment deadline?', '4.1'),
+    ('Can I appeal a grade?', '3.2'),
+])
+def test_a_rule_question_is_answered_with_its_source(client, question, section):
+    a = last_assistant(say(client, sign_in(client), question))
+    assert a['source'] == section and f'section {section},' in a['body'] and not a['pending']
+
+
+def test_a_question_with_no_rule_gets_no_invented_answer(client):
+    a = last_assistant(say(client, sign_in(client), 'Is there a swimming pool?'))
+    assert 'did not find a rule' in a['body'] and a['source'] is None
+
+
+def test_a_document_goes_from_chat_to_collected(client):
+    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    a = last_assistant(say(client, wyl, 'I need 2 copies of my transcript'))
+    assert a['pending'] and '200 THB' in a['body']
+    assert len(client.get('/api/requests', headers=wyl).json()['items']) == 4
+    assert 'REQ-2026-0482' in last_assistant(say(client, wyl, 'yes, submit it'))['body']
+    assert any(i['id'] == 'REQ-2026-0482' for i in client.get('/api/staff/queue', headers=staff).json()['items'])
+    for state, label in (('submitted', 'Under review'), ('under_review', 'Ready'), ('ready', 'Collected')):
+        r = client.post('/api/staff/requests/REQ-2026-0482/advance', headers=staff, json={'expected': state})
+        assert r.status_code == 200 and r.json()['status_label'] == label
+    assert client.post('/api/staff/requests/REQ-2026-0482/advance', headers=staff, json={'expected': 'collected'}).status_code == 409
+    titles = [n['title'] for n in client.get('/api/notifications', headers=wyl).json()['items']]
+    assert 'Your document is ready' in titles
+    assert client.post('/api/staff/requests/REQ-2026-0482/advance', headers=wyl, json={'expected': 'ready'}).status_code == 403
+
+
+def test_a_stale_state_change_is_refused(client):
+    staff = sign_in(client, 'siriporn.k')
+    r = client.post('/api/staff/requests/REQ-2026-0481/advance', headers=staff, json={'expected': 'submitted'})
+    assert r.status_code == 409

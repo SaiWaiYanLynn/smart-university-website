@@ -8,12 +8,14 @@ import BookingDetail from './pages/BookingDetail'
 import Bookings from './pages/Bookings'
 import Dashboard from './pages/Dashboard'
 import Fees from './pages/Fees'
+import Handbook from './pages/Handbook'
 import Home from './pages/Home'
 import Login, { homeFor } from './pages/Login'
 import NotFound from './pages/NotFound'
 import Notifications from './pages/Notifications'
 import RequestDetail from './pages/RequestDetail'
 import Requests from './pages/Requests'
+import StaffRequest from './pages/StaffRequest'
 import { AuditLog, ConversationDetail, Conversations, Queue, StaffAssistant } from './pages/StaffPages'
 
 function Protected({ role, children }: { role: Role; children: React.ReactNode }) {
@@ -35,6 +37,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/handbook" element={<Handbook />} />
       <Route element={<Protected role="student"><StudentShell /></Protected>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/assistant" element={<Assistant />} />
@@ -52,6 +55,7 @@ export default function App() {
         <Route path="conversations/:id" element={<ConversationDetail />} />
         <Route path="assistant" element={<StaffAssistant />} />
         <Route path="audit" element={<AuditLog />} />
+        <Route path="requests/:id" element={<StaffRequest />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
