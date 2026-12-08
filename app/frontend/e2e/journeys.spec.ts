@@ -158,3 +158,19 @@ test('phone width: no page scrolls sideways', async ({ page, browser }) => {
     expect(sw, `${path} is wider than the tablet`).toBeLessThanOrEqual(iw)
   }
 })
+
+test('a demo reset sends an open page back to the login page', async ({ page, request }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await request.post(`${API}/api/demo/reset`)
+  await page.getByRole('link', { name: 'Fees', exact: true }).click()
+  await expect(page).toHaveURL(/\/login/)
+})
+
+test('a message that fails to send stays in the box', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/assistant')
+  await page.route('**/api/assistant/messages', (route) => route.abort())
+  await say(page, 'How much do I owe?')
+  await expect(page.getByText('The message was not sent', { exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('How much do I owe?')
+})

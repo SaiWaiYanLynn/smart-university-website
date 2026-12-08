@@ -14,11 +14,29 @@ from .common import audit, parse
 from .config import now, settings
 from .db import iso, tx
 
-YES = re.compile(r"^\s*(yes|y|yeah|yep|yup|ok|okay|sure|confirm|go ahead|please do|do it|send it|book it|yes,? (please|send it|do it|book it|go ahead))\s*[.!]*\s*$", re.I)
+YES_WORDS = {'yes', 'y', 'yeah', 'yep', 'yup', 'ok', 'okay', 'sure', 'confirm', 'ahead'}
+POLITE = {'please', 'go', 'do', 'it', 'that', 'this', 'the', 'thanks', 'thank', 'you'}
+# The words that name the action which waits. A verb alone is a yes, for example "book it".
+ACTION = {'propose_booking': ({'book'}, {'room', 'booking'}),
+          'propose_cancel_booking': ({'cancel'}, {'room', 'booking'}),
+          'propose_record_payment': ({'record', 'update'}, {'payment', 'database'}),
+          'propose_send_reminders': ({'send'}, {'them', 'reminder', 'reminders'})}
 NO = re.compile(r"^\s*(no|nope|n|cancel|stop|don'?t|do not|not now|never mind|no,? (thanks|thank you|don'?t))\s*[.!]*\s*$", re.I)
 SLIP_REPLY = 'Thank you. A staff member from Student Services will check your slip and reply here.'
 PAUSED = 'While a staff member handles this conversation, the assistant is paused.'
 BUSY = 'The assistant is busy now. Try again in a minute, or ask Student Services for help.'
+
+
+def is_yes(text: str, tool: str) -> bool:
+    """True only if every word agrees. A number, a question or any other word means that it is not a yes."""
+    if not re.fullmatch(r"[a-z\s,.!]+", text.strip().lower()):
+        return False
+    words = re.findall(r'[a-z]+', text.lower())
+    verbs, nouns = ACTION[tool]
+    if not words or any(w not in YES_WORDS | POLITE | verbs | nouns for w in words):
+        return False
+    agrees = any(w in YES_WORDS | verbs for w in words) or 'do it' in ' '.join(words) or words == ['please', 'do']
+    return agrees
 
 
 def conversation(con, kind: str, user) -> sqlite3.Row:
@@ -89,7 +107,7 @@ async def take_turn(con, kind: str, user, text: str, file_id: int | None = None)
 
     pending = con.execute("SELECT * FROM pending_actions WHERE conversation_id = ? AND status = 'waiting' ORDER BY id DESC LIMIT 1", (conv['id'],)).fetchone()
     if pending:
-        if YES.match(text):
+        if is_yes(text, pending['tool']):
             return await run_pending(con, conv, user, pending, first)
         con.execute("UPDATE pending_actions SET status = ? WHERE conversation_id = ? AND status = 'waiting'", ('declined' if NO.match(text) else 'dropped', conv['id']))
         if NO.match(text):

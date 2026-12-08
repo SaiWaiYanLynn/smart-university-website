@@ -7,6 +7,14 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+export const SIGNED_OUT = 'thales:signed-out'
+
+// The server forgets every token on a restart or a demo reset. The app then goes back to the login page.
+export function dropSession() {
+  tokenStore.clear()
+  window.dispatchEvent(new Event(SIGNED_OUT))
+}
+
 export class ApiError extends Error {
   status: number
   detail: unknown
@@ -30,6 +38,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    if (res.status === 401 && token && path !== '/login') dropSession()
     const detail = data?.detail
     const message = typeof detail === 'string' ? detail : detail?.message ?? 'Something went wrong. Try again.'
     throw new ApiError(res.status, message, detail)

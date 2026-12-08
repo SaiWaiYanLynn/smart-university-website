@@ -110,7 +110,7 @@ class ScriptedBrain:
         ldata = (last or {}).get('data') or {}
         people = parse_people(text)
         # The student answers the question about the group size.
-        if ldata.get('expects') == 'people' and people:
+        if ldata.get('expects') == 'people' and people is not None:
             return ToolCall('find_free_rooms', {'people': people, 'date': ldata.get('date'), 'part_of_day': ldata.get('part', 'any')})
         # The student picks a room from the last list.
         room = find_room_name(text)
@@ -136,6 +136,8 @@ class ScriptedBrain:
             if not people:
                 return Reply(f'I can book that. {long_day(datetime.fromisoformat(day))}. How many people? Reply with a number.', {'expects': 'people', 'date': day, 'part': part})
             return ToolCall('find_free_rooms', {'people': people, 'date': day, 'part_of_day': part})
+        if ldata.get('expects') == 'people':
+            return Reply('I need the number of people as a number from 1 to 12, for example 4.', ldata)
         return Reply('I can help with study rooms, your bookings and your fee balance. What do you need?')
 
     def staff(self, ctx: Context):

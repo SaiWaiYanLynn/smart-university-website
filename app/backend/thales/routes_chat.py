@@ -87,6 +87,9 @@ async def upload(file: UploadFile, user=Depends(auth.require_role('student'))):
 def get_file(file_id: int, user=Depends(auth.current_user)):
     with db() as con:
         f = con.execute('SELECT * FROM files WHERE id = ?', (file_id,)).fetchone()
-    if f is None or (user['role'] != 'staff' and f['owner_id'] != user['id']):
+        # Staff see a photo only while its chat is with Student Services.
+        handed = con.execute("""SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                                WHERE m.file_id = ? AND c.owner != 'assistant'""", (file_id,)).fetchone()
+    if f is None or (f['owner_id'] != user['id'] and not (user['role'] == 'staff' and handed)):
         raise HTTPException(404, 'That file does not exist.')
     return FileResponse(f['path'], media_type=f['mime'])

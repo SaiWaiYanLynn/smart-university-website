@@ -69,7 +69,8 @@ export function ConversationDetail() {
   const refresh = async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['staff-conversation', id] }), qc.invalidateQueries({ queryKey: ['staff-conversations'] }), qc.invalidateQueries({ queryKey: ['staff-queue'] })]) }
   const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
   const take = useMutation({ mutationFn: () => api(`/staff/conversations/${id}/take`, { method: 'POST' }), onSuccess: async () => { setError(null); await refresh() }, onError: fail })
-  const release = useMutation({ mutationFn: () => api(`/staff/conversations/${id}/release`, { method: 'POST' }), onSuccess: async () => { setError(null); await refresh() }, onError: fail })
+  const release = useMutation({ mutationFn: () => api(`/staff/conversations/${id}/release`, { method: 'POST' }), onSuccess: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['staff-conversations'] }), qc.invalidateQueries({ queryKey: ['staff-queue'] })]) }, onError: fail })
+  const navigate = useNavigate()
   const reply = useMutation({ mutationFn: (text: string) => api(`/staff/conversations/${id}/reply`, { method: 'POST', body: { text } }), onSuccess: async () => { setError(null); await refresh() }, onError: fail })
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   if (!q.data) return <LoadingBlock rows={4} label="Loading the conversation" />
@@ -83,18 +84,16 @@ export function ConversationDetail() {
         <section aria-label="Conversation" className="flex min-h-[560px] flex-col rounded-lg border border-border bg-surface shadow-sm xl:h-[calc(100vh-170px)]">
           <div className="p-4 pb-0">
             {mine ? (
-              <Banner tone="info" title="You are handling this conversation"><div className="flex flex-wrap items-center justify-between gap-3"><p>The assistant is paused while you reply.</p><Button variant="outline" size="sm" disabled={release.isPending} onClick={() => release.mutate()}>Release back to assistant</Button></div></Banner>
+              <Banner tone="info" title="You are handling this conversation"><div className="flex flex-wrap items-center justify-between gap-3"><p>The assistant is paused while you reply.</p><Button variant="outline" size="sm" disabled={release.isPending} onClick={() => release.mutate(undefined, { onSuccess: () => { qc.removeQueries({ queryKey: ['staff-conversation', id] }); navigate('/staff/conversations') } })}>Release back to assistant</Button></div></Banner>
             ) : c.owner === 'waiting' ? (
               <Banner tone="warning" title="This chat waits for staff"><div className="flex flex-wrap items-center justify-between gap-3"><p>Look at the slip. Take over the chat to reply.</p><Button size="sm" disabled={take.isPending} onClick={() => take.mutate()}>Take over</Button></div></Banner>
-            ) : c.owner === 'staff' ? (
-              <Banner tone="info" title={`${c.owner_name} is handling this conversation`}><p>You can read it. Only that staff member can reply.</p></Banner>
             ) : (
-              <Banner tone="success" title="The assistant is handling this conversation again"><p>You released it. The student can ask the assistant.</p></Banner>
+              <Banner tone="info" title={`${c.owner_name} is handling this conversation`}><p>You can read it. Only that staff member can reply.</p></Banner>
             )}
             {error && <Banner tone="error" title="That did not work" className="mt-3"><p>{error}</p></Banner>}
           </div>
           <MessageList messages={c.messages} typing={false} />
-          <Composer onSend={(text) => reply.mutate(text)} disabled={!mine || reply.isPending} placeholder={mine ? `Reply to ${c.student.name}` : 'Take over the chat to reply'} />
+          <Composer onSend={(text) => reply.mutateAsync(text)} disabled={!mine || reply.isPending} placeholder={mine ? `Reply to ${c.student.name}` : 'Take over the chat to reply'} />
         </section>
         <aside className="space-y-4" aria-label="Details">
           <Card className="p-4 text-center"><span aria-hidden className="mx-auto grid size-10 place-items-center rounded-full bg-primary-subtle text-label-14 text-primary-subtle-foreground">{c.student.initials}</span>
@@ -142,13 +141,13 @@ export function StaffAssistant() {
                 <div className="mt-4 flex flex-col gap-2">{STAFF_SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send.mutate(s)} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div></div>} />
           )}
           {error && <div className="px-4 pb-2"><Banner tone="error" title="The message was not sent"><p>{error}</p></Banner></div>}
-          <Composer onSend={(text) => send.mutate(text)} disabled={send.isPending || !t} placeholder="Ask about students or fees" />
+          <Composer onSend={(text) => send.mutateAsync(text)} disabled={send.isPending || !t} placeholder="Ask about students or fees" />
         </section>
         <aside className="space-y-4" aria-label="Details">
           <TracePanel trace={trace} />
           <Card className="p-4"><h2 className="text-label-14 text-foreground">Your rights</h2>
             <dl className="mt-3 space-y-2 text-body-12">
-              {([['Role', user?.unit ?? 'Student Services'], ['Can read', 'Unpaid fees, student records for a payment'], ['Can change', 'A payment record or a reminder, after your yes'], ['Cannot read', 'Private chats of students with the assistant']] as const).map(([k, v]) => (
+              {([['Role', user?.unit ?? 'Student Services'], ['Can read', 'Unpaid fees, student records for a payment'], ['Can change', 'A payment record or a reminder, after your yes'], ['Cannot read', 'Student chats that were not passed to Student Services']] as const).map(([k, v]) => (
                 <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-label-12 text-foreground">{v}</dd></div>))}
             </dl></Card>
         </aside>

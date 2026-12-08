@@ -58,12 +58,10 @@ export function MessageList({ messages, typing, empty }: { messages: ChatMessage
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [messages.length, typing])
   if (messages.length === 0 && !typing) return <div className="flex flex-1 items-center justify-center p-6">{empty}</div>
-  let lastDay = ''
   return (
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6" aria-live="polite">
-      {messages.map((m) => {
-        const divider = m.day !== lastDay
-        lastDay = m.day
+      {messages.map((m, i) => {
+        const divider = m.day !== messages[i - 1]?.day
         return (
           <div key={m.id} className="flex flex-col gap-3">
             {divider && <p className="text-center text-body-12 text-muted-foreground">{m.day}</p>}
@@ -80,7 +78,7 @@ export function MessageList({ messages, typing, empty }: { messages: ChatMessage
 export interface Pick { file: File | null; preview: string | null }
 
 export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip, note }: {
-  onSend: (text: string, file: File | null) => void
+  onSend: (text: string, file: File | null) => Promise<unknown>
   disabled: boolean
   placeholder: string
   allowPhoto?: boolean
@@ -95,16 +93,20 @@ export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip
     if (pick.preview) URL.revokeObjectURL(pick.preview)
     setPick(file ? { file, preview: URL.createObjectURL(file) } : { file: null, preview: null })
   }
-  async function useSample() {
+  async function attachSample() {
     const blob = await (await fetch('/sample-slip.png')).blob()
     choose(new File([blob], 'sample-slip.png', { type: 'image/png' }))
   }
   function submit(e: FormEvent) {
     e.preventDefault()
     if (disabled || (!text.trim() && !pick.file)) return
-    onSend(text.trim(), pick.file)
+    const typed = text, picked = pick
     setText('')
-    choose(null)
+    setPick({ file: null, preview: null })
+    onSend(typed.trim(), picked.file).then(
+      () => { if (picked.preview) URL.revokeObjectURL(picked.preview) },
+      () => { setText((now) => now || typed); setPick((now) => (now.file ? now : picked)) }, // give it back
+    )
   }
   return (
     <form onSubmit={submit} className="border-t border-border p-3 md:p-4">
@@ -130,7 +132,7 @@ export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip
       {(sampleSlip || note) && (
         <p className="mt-2 text-body-12 text-muted-foreground">
           {note}{note && sampleSlip ? ' ' : ''}
-          {sampleSlip && <button type="button" onClick={() => void useSample()} className="text-primary underline underline-offset-2">Attach a sample payment slip</button>}
+          {sampleSlip && <button type="button" onClick={() => void attachSample()} className="text-primary underline underline-offset-2">Attach a sample payment slip</button>}
         </p>
       )}
     </form>

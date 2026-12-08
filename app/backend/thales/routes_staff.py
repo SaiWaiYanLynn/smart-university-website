@@ -49,6 +49,8 @@ def load(con, conv_id: int):
 def conversation(conv_id: int, user=Depends(staff), after: int = 0):
     with db() as con:
         c = load(con, conv_id)
+        if c['owner'] == 'assistant':  # a chat that nobody passed to Student Services stays private
+            raise HTTPException(404, 'This conversation is not with Student Services.')
         st = con.execute('SELECT name, student_no, program, year, initials FROM users WHERE id = ?', (c['user_id'],)).fetchone()
         owner = con.execute('SELECT name FROM users WHERE id = ?', (c['staff_id'],)).fetchone() if c['staff_id'] else None
         return {'id': c['id'], 'owner': c['owner'], 'owner_name': owner['name'] if owner else None, 'mine': c['staff_id'] == user['id'],

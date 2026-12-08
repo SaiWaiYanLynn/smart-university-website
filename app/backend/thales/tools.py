@@ -133,6 +133,8 @@ def run_propose_booking(con, user, args):
     slot = con.execute("SELECT * FROM slots WHERE room_id = ? AND start_at = ?", (room['id'], f'{date}T{start}:00')).fetchone()
     if slot is None or slot['status'] != 'open':
         return Outcome(f"{room['name']} is not free at {start} on {long_day(datetime.fromisoformat(date))}. Ask me to list the free rooms again.", [supervisor(spec), step('Booking', 'The slot is not open. Changed nothing')])
+    if slot['start_at'] <= iso(now()):
+        return Outcome(f"{start} on {long_day(datetime.fromisoformat(date))} has already started. Ask me to list the free rooms again.", [supervisor(spec), step('Booking', 'The time has passed. Changed nothing')])
     if people > room['capacity']:
         return Outcome(f"{room['name']} holds up to {room['capacity']} people. Choose a bigger room.", [supervisor(spec), step('Booking', 'The group is too big for the room. Changed nothing')])
     s, e = parse(slot['start_at']), parse(slot['end_at'])
@@ -145,6 +147,8 @@ def apply_booking(con, user, args):
     with tx(con):
         slot = con.execute('SELECT s.*, r.name AS room_name, r.capacity FROM slots s JOIN rooms r ON r.id = s.room_id WHERE s.id = ?', (args['slot_id'],)).fetchone()
         s, e = parse(slot['start_at']), parse(slot['end_at'])
+        if s <= now():
+            return Outcome('That time has already started. I did not book it. Ask me to list the free rooms again.', [step('Booking', 'The time has passed. Wrote nothing')])
         clash = con.execute("""SELECT r.name, sl.start_at FROM bookings b JOIN slots sl ON sl.id = b.slot_id JOIN rooms r ON r.id = sl.room_id
                                WHERE b.user_id = ? AND b.status = 'confirmed' AND sl.start_at < ? AND sl.end_at > ?""", (user['id'], slot['end_at'], slot['start_at'])).fetchone()
         if clash:

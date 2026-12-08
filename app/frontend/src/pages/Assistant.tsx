@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
 import { Banner, Button, DemoLabel } from '../components/ui'
-import { api, ApiError } from '../lib/api'
+import { api, ApiError, dropSession, tokenStore } from '../lib/api'
 import type { ChatMessage, Thread } from '../lib/types'
 
 const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'Show my bookings']
@@ -11,9 +11,9 @@ const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', '
 async function upload(file: File): Promise<number> {
   const form = new FormData()
   form.append('file', file)
-  const { tokenStore } = await import('../lib/api')
   const res = await fetch('/api/files', { method: 'POST', headers: { Authorization: `Bearer ${tokenStore.get()}` }, body: form })
   const data = await res.json().catch(() => null)
+  if (res.status === 401) dropSession()
   if (!res.ok) throw new ApiError(res.status, typeof data?.detail === 'string' ? data.detail : 'The photo was not sent.', data?.detail)
   return data.id as number
 }
@@ -75,7 +75,7 @@ export default function Assistant() {
             <div className="px-4 pb-2"><Banner tone="info" title={t.conversation.owner === 'staff' ? `${t.conversation.staff_name ?? 'A staff member'} is handling this conversation` : 'Your slip is waiting for Student Services'}>
               <p>The assistant is paused. Write here and a staff member reads it. This chat updates by itself.</p></Banner></div>
           )}
-          <Composer onSend={(text, file) => send.mutate({ text, file })} disabled={send.isPending || !t} allowPhoto sampleSlip
+          <Composer onSend={(text, file) => send.mutateAsync({ text, file })} disabled={send.isPending || !t} allowPhoto sampleSlip
             placeholder="Ask about rooms or fees" note={paused ? undefined : 'Send a photo of your payment slip and a staff member will check it.'} />
         </section>
         <aside className="space-y-4" aria-label="Details">

@@ -271,3 +271,52 @@ def test_live_only_mode_shows_a_busy_message_when_the_model_is_down(client):
     finally:
         engine.LiveBrain = brains.LiveBrain
     assert a['mode'] == 'busy' and 'busy' in a['body']
+
+
+# ------------------------------------------------------------------ fixes of 8 December
+def test_staff_cannot_read_a_chat_that_was_not_passed_to_them(client):
+    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    fid = upload_slip(client, wyl)
+    assert client.get(f'/api/files/{fid}', headers=staff).status_code == 404  # uploaded, not sent
+    say(client, wyl, 'How much do I owe?')
+    assert client.get('/api/staff/conversations/1', headers=staff).status_code == 404
+    say(client, wyl, 'slip', fid)
+    assert client.get('/api/staff/conversations/1', headers=staff).status_code == 200
+    assert client.get(f'/api/files/{fid}', headers=staff).status_code == 200
+    client.post('/api/staff/conversations/1/take', headers=staff)
+    client.post('/api/staff/conversations/1/release', headers=staff)
+    assert client.get('/api/staff/conversations/1', headers=staff).status_code == 404
+
+
+@pytest.mark.parametrize('text', ['yes', 'Yes please book it', 'Yes, book the room', 'sure, go ahead', 'yes thanks', 'book it', 'OK!', 'do it', 'please do'])
+def test_these_replies_are_a_yes(text):
+    from thales.engine import is_yes
+    assert is_yes(text, 'propose_booking')
+
+
+@pytest.mark.parametrize('text', ['no', 'please', 'thank you', 'yes but for 5 people', 'yes?', 'ok cancel it', 'do not', 'yes 5', 'not sure', 'the room'])
+def test_these_replies_are_not_a_yes_for_a_booking(text):
+    from thales.engine import is_yes
+    assert not is_yes(text, 'propose_booking')
+
+
+@pytest.mark.parametrize('answer', ['0', 'abc'])
+def test_a_wrong_group_size_is_asked_again_and_then_works(client, answer):
+    h = sign_in(client)
+    say(client, h, 'I need a room on Thursday afternoon')
+    assert 'from 1 to 12' in last_assistant(say(client, h, answer))['body']
+    assert 'free on Thursday' in last_assistant(say(client, h, '4'))['body']
+
+
+def test_a_time_that_started_cannot_be_booked(client):
+    from thales.db import db
+    from thales.tools import run_propose_booking
+    old = settings.demo_start
+    settings.demo_start = '2026-10-15T14:00:00'
+    try:
+        with db() as con:
+            user = con.execute("SELECT * FROM users WHERE id = 'u_wyl'").fetchone()
+            out = run_propose_booking(con, user, {'room': 'B2', 'date': '2026-10-15', 'start': '13:00', 'people': 4})
+    finally:
+        settings.demo_start = old
+    assert 'already started' in out.text and out.pending is None
