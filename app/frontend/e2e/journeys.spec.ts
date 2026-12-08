@@ -82,6 +82,9 @@ test('S1: a payment slip goes from the student to the record', async ({ page, br
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText('A staff member from Student Services will check your slip and reply here.')).toBeVisible()
   await expect(page.getByText('While a staff member handles this conversation, the assistant is paused.')).toBeVisible()
+  // The newest message stays in view after the photo has loaded.
+  await expect(page.getByAltText('The photo that was sent')).toBeVisible()
+  await expect(page.getByText('While a staff member handles this conversation, the assistant is paused.')).toBeInViewport()
 
   await staff.getByRole('link', { name: /Conversations/ }).click()
   await staff.getByText('Wai Yan Lynn').first().click()

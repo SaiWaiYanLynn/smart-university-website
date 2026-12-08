@@ -26,7 +26,7 @@ export default function Notifications() {
           <article key={n.id} className={clsx('flex gap-4 rounded-lg border p-4', n.read ? 'border-border bg-surface' : 'border-border bg-primary-subtle')}>
             <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-primary"><Bell className="size-5" /></span>
             <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-3"><h2 className="text-label-14 text-foreground">{n.title}</h2><span className="flex items-center gap-2 whitespace-nowrap text-body-12 text-muted-foreground">{n.when}{!n.read && <span aria-label="Unread" className="size-2 rounded-full bg-primary" />}</span></div>
+              <div className="flex items-start justify-between gap-3"><h2 className="text-label-14 text-foreground">{n.title}</h2><span className="flex items-center gap-2 whitespace-nowrap text-body-12 text-muted-foreground">{n.when}{!n.read && <><span aria-hidden className="size-2 rounded-full bg-primary" /><span className="sr-only">Unread</span></>}</span></div>
               <p className="mt-1 text-body-14 text-muted-foreground">{n.body}</p>
             </div>
           </article>

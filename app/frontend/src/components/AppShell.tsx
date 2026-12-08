@@ -51,7 +51,7 @@ export function StudentShell() {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 md:px-6">
-          <Link to="/dashboard" aria-label="Thales University, home"><Logo /></Link>
+          <Link to="/dashboard"><Logo /></Link>
           <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={linkClass}>{l.label}</NavLink>)}
           </nav>

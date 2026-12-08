@@ -59,7 +59,8 @@ export function MessageList({ messages, typing, empty }: { messages: ChatMessage
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [messages.length, typing])
   if (messages.length === 0 && !typing) return <div className="flex flex-1 items-center justify-center p-6">{empty}</div>
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6" aria-live="polite">
+    // A photo loads after the first scroll and makes the list longer, so scroll again then.
+    <div role="log" aria-label="Messages" tabIndex={0} onLoadCapture={() => end.current?.scrollIntoView({ block: 'end' })} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6">
       {messages.map((m, i) => {
         const divider = m.day !== messages[i - 1]?.day
         return (

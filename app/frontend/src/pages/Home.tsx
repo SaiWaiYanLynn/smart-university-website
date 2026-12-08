@@ -48,11 +48,11 @@ export default function Home() {
             <p className="w-fit max-w-[85%] rounded-lg border border-border px-4 py-3 text-body-14 text-foreground">Library Room B2 is free from 13:00 to 15:00. Reply with the name of the room.</p>
           </Card>
         </div>
-        <dl className="border-y border-border bg-surface">
-          <div className={`${wrap} grid grid-cols-2 gap-6 py-10 md:grid-cols-4`}>
+        <div className="border-y border-border bg-surface">
+          <dl className={`${wrap} grid grid-cols-2 gap-6 py-10 md:grid-cols-4`}>
             {STATS.map(([n, label]) => (<div key={label} className="flex flex-col-reverse"><dt className="text-body-14 text-muted-foreground">{label}</dt><dd className="text-heading-40 text-primary">{n}</dd></div>))}
-          </div>
-        </dl>
+          </dl>
+        </div>
         <section className={`${wrap} py-12`} aria-labelledby="services">
           <h2 id="services" className="text-heading-32 text-foreground">What you can do</h2>
           <div className="mt-6 grid gap-4 md:grid-cols-3">
