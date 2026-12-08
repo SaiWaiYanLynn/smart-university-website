@@ -100,9 +100,9 @@ test('S1: a payment slip goes from the student to the record', async ({ page, br
   await expect(staff.getByText('Logged the change with your staff ID')).toBeVisible()
 
   await page.getByRole('link', { name: 'Fees', exact: true }).click()
-  await expect(page.getByText('Paid, ').last()).toBeVisible()
+  await expect(page.getByText('Paid, ').filter({ visible: true }).last()).toBeVisible()
   await staff.getByRole('link', { name: 'Audit log' }).click()
-  await expect(staff.getByText('payment.record')).toBeVisible()
+  await expect(staff.getByText('payment.record').filter({ visible: true })).toBeVisible()
 })
 
 test('T2: staff send a fee reminder after a yes', async ({ browser }) => {
@@ -136,4 +136,25 @@ test('a student cannot open the staff console', async ({ page }) => {
   await signIn(page, 'Wai Yan Lynn')
   await page.goto('/staff/queue')
   await expect(page).toHaveURL(/\/dashboard/)
+})
+
+test('phone width: no page scrolls sideways', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, 'Wai Yan Lynn')
+  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests']) {
+    await page.goto(path)
+    await expect(page.getByRole('banner')).toBeVisible()
+    await page.waitForTimeout(300)
+    const { sw, iw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
+    expect(sw, `${path} is wider than the screen`).toBeLessThanOrEqual(iw)
+  }
+  const staff = await newUser(browser, 'Siriporn')
+  await staff.setViewportSize({ width: 768, height: 1024 })
+  for (const path of ['/staff/queue', '/staff/conversations', '/staff/assistant', '/staff/audit']) {
+    await staff.goto(path)
+    await expect(staff.getByRole('main')).toBeVisible()
+    await staff.waitForTimeout(300)
+    const { sw, iw } = await staff.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }))
+    expect(sw, `${path} is wider than the tablet`).toBeLessThanOrEqual(iw)
+  }
 })

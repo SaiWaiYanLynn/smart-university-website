@@ -204,3 +204,41 @@ export function TableWrap({ children }: { children: ReactNode }) {
 }
 export const Th = ({ children }: { children?: ReactNode }) => <th scope="col" className="bg-surface-muted px-4 py-3 text-overline-12 text-muted-foreground">{children}</th>
 export const Td = ({ children, className }: { children?: ReactNode; className?: string }) => <td className={clsx('border-t border-border px-4 py-3 text-body-14 text-foreground', className)}>{children}</td>
+
+/* A table from 768 px up. A list of cards on a phone, so nothing scrolls sideways. The first column is the title of a card. */
+export interface Column<T> { header: string; cell: (row: T) => ReactNode; className?: string }
+
+export function ResponsiveTable<T>({ columns, rows, rowKey, onRowClick }: { columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void }) {
+  const [first, ...rest] = columns
+  return (
+    <>
+      <div className="hidden md:block">
+        <TableWrap>
+          <thead><tr>{columns.map((c) => <Th key={c.header}>{c.header}</Th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={rowKey(r)} className={onRowClick ? 'cursor-pointer hover:bg-surface-muted' : undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+                {columns.map((c) => <Td key={c.header} className={c.className}>{c.cell(r)}</Td>)}
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      </div>
+      <ul className="space-y-3 md:hidden">
+        {rows.map((r) => (
+          <li key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className="rounded-lg border border-border bg-surface p-4 shadow-sm">
+            <div className="text-label-14 text-foreground">{first.cell(r)}</div>
+            <dl className="mt-3 space-y-2">
+              {rest.map((c) => (
+                <div key={c.header} className="flex items-start justify-between gap-4 text-body-14">
+                  <dt className="shrink-0 text-muted-foreground">{c.header}</dt>
+                  <dd className="min-w-0 text-right text-foreground">{c.cell(r)}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}

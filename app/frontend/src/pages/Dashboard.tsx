@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Card, ErrorState, LoadingBlock, Skeleton, StatCard, StatusPill, TableWrap, Td, Th, type Tone } from '../components/ui'
+import { Card, ErrorState, LoadingBlock, ResponsiveTable, Skeleton, StatCard, StatusPill, type Tone } from '../components/ui'
 import { api } from '../lib/api'
 import { thb } from '../lib/format'
 import type { Dashboard as DashboardData } from '../lib/types'
@@ -39,14 +39,9 @@ export default function Dashboard() {
       <Card className="mt-8">
         <div className="flex items-center justify-between px-6 pt-5"><h2 className="text-heading-20 text-foreground">My requests</h2><Link to="/requests" className="text-label-14 text-foreground underline-offset-4 hover:underline">View all</Link></div>
         <div className="p-4">
-          <TableWrap>
-            <thead><tr><Th>Reference</Th><Th>Type</Th><Th>Submitted</Th><Th>Status</Th></tr></thead>
-            <tbody>
-              {d.requests.map((r) => (
-                <tr key={r.id}><Td>{r.id}</Td><Td>{r.type}</Td><Td>{r.submitted}</Td><Td><StatusPill tone={REQUEST_TONE[r.status] ?? 'neutral'}>{r.status_label}</StatusPill></Td></tr>
-              ))}
-            </tbody>
-          </TableWrap>
+          <ResponsiveTable rows={d.requests} rowKey={(r) => r.id} columns={[
+            { header: 'Reference', cell: (r) => r.id }, { header: 'Type', cell: (r) => r.type }, { header: 'Submitted', cell: (r) => r.submitted },
+            { header: 'Status', cell: (r) => <StatusPill tone={REQUEST_TONE[r.status] ?? 'neutral'}>{r.status_label}</StatusPill> }]} />
         </div>
       </Card>
 
@@ -56,18 +51,10 @@ export default function Dashboard() {
           {d.bookings.length === 0 ? (
             <p className="px-2 py-4 text-body-14 text-muted-foreground">You have no upcoming booking. <Link to="/assistant" className="text-primary underline">Ask the assistant to book a room.</Link></p>
           ) : (
-            <TableWrap>
-              <thead><tr><Th>Room</Th><Th>Date</Th><Th>Time</Th><Th>People</Th><Th>Status</Th></tr></thead>
-              <tbody>
-                {d.bookings.map((b) => (
-                  <tr key={b.id}>
-                    <Td><Link to={`/bookings/${b.id}`} className="text-primary underline-offset-4 hover:underline">{b.room}</Link></Td>
-                    <Td>{b.weekday.slice(0, 3)} {b.date}</Td><Td>{b.time}</Td><Td>{b.people}</Td>
-                    <Td><StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill></Td>
-                  </tr>
-                ))}
-              </tbody>
-            </TableWrap>
+            <ResponsiveTable rows={d.bookings} rowKey={(b) => b.id} columns={[
+              { header: 'Room', cell: (b) => <Link to={`/bookings/${b.id}`} className="text-primary underline-offset-4 hover:underline">{b.room}</Link> },
+              { header: 'Date', cell: (b) => `${b.weekday.slice(0, 3)} ${b.date}` }, { header: 'Time', cell: (b) => b.time }, { header: 'People', cell: (b) => b.people },
+              { header: 'Status', cell: (b) => <StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill> }]} />
           )}
         </div>
       </Card>

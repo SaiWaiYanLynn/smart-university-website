@@ -3,7 +3,7 @@ import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, buttonClass, Card, DemoLabel, EmptyState, ErrorState, LoadingBlock, PageHeader, StatusPill, TableWrap, Td, Th } from '../components/ui'
+import { Banner, Button, buttonClass, Card, DemoLabel, EmptyState, ErrorState, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { AuditItem, QueueItem, StaffConversation, StaffConversationRow, Thread } from '../lib/types'
@@ -19,18 +19,10 @@ export function Queue() {
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading the queue" /> : q.data.items.length === 0 ? (
           <EmptyState title="Nothing waits for you">New chats and requests show here.</EmptyState>
         ) : (
-          <TableWrap>
-            <thead><tr><Th>Item</Th><Th>State</Th><Th>Waiting</Th></tr></thead>
-            <tbody>
-              {q.data.items.map((i) => (
-                <tr key={`${i.kind}-${i.id}`} className={i.kind === 'chat' ? 'cursor-pointer hover:bg-surface-muted' : ''} onClick={() => i.kind === 'chat' && navigate(`/staff/conversations/${i.id}`)}>
-                  <Td>{i.kind === 'chat' ? <Link to={`/staff/conversations/${i.id}`} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> : i.title}</Td>
-                  <Td><StatusPill tone={i.state === 'Waiting for staff' ? 'warning' : i.state === 'Staff handling' ? 'info' : 'neutral'}>{i.state}</StatusPill></Td>
-                  <Td className="text-muted-foreground">{i.ago}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
+          <ResponsiveTable rows={q.data.items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => i.kind === 'chat' && navigate(`/staff/conversations/${i.id}`)} columns={[
+            { header: 'Item', cell: (i) => i.kind === 'chat' ? <Link to={`/staff/conversations/${i.id}`} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> : i.title },
+            { header: 'State', cell: (i) => <StatusPill tone={i.state === 'Waiting for staff' ? 'warning' : i.state === 'Staff handling' ? 'info' : 'neutral'}>{i.state}</StatusPill> },
+            { header: 'Waiting', cell: (i) => <span className="text-muted-foreground">{i.ago}</span> }]} />
         )}
       </div>
     </div>
@@ -150,7 +142,7 @@ export function StaffAssistant() {
                 <div className="mt-4 flex flex-col gap-2">{STAFF_SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send.mutate(s)} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div></div>} />
           )}
           {error && <div className="px-4 pb-2"><Banner tone="error" title="The message was not sent"><p>{error}</p></Banner></div>}
-          <Composer onSend={(text) => send.mutate(text)} disabled={send.isPending || !t} placeholder="Ask about students, fees or payments" />
+          <Composer onSend={(text) => send.mutate(text)} disabled={send.isPending || !t} placeholder="Ask about students or fees" />
         </section>
         <aside className="space-y-4" aria-label="Details">
           <TracePanel trace={trace} />
@@ -175,10 +167,10 @@ export function AuditLog() {
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={4} label="Loading the audit log" /> : q.data.items.length === 0 ? (
           <EmptyState title="The audit log is empty">Records show here when someone changes data.</EmptyState>
         ) : (
-          <TableWrap>
-            <thead><tr><Th>Time</Th><Th>Who</Th><Th>Action</Th><Th>Target</Th><Th>Detail</Th></tr></thead>
-            <tbody>{q.data.items.map((a) => <tr key={a.id}><Td className="whitespace-nowrap text-muted-foreground">{a.time}</Td><Td>{a.actor}</Td><Td><code className="rounded bg-surface-muted px-1 text-body-12">{a.action}</code></Td><Td>{a.target}</Td><Td className="text-muted-foreground">{a.detail}</Td></tr>)}</tbody>
-          </TableWrap>
+          <ResponsiveTable rows={q.data.items} rowKey={(a) => a.id} columns={[
+            { header: 'Time', cell: (a) => a.time }, { header: 'Who', cell: (a) => a.actor },
+            { header: 'Action', cell: (a) => <code className="rounded bg-surface-muted px-1 text-body-12">{a.action}</code> },
+            { header: 'Target', cell: (a) => a.target }, { header: 'Detail', cell: (a) => <span className="text-muted-foreground">{a.detail}</span> }]} />
         )}
       </div>
     </div>

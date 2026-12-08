@@ -9,6 +9,7 @@ Each check is one request, so 3 models use 15 of the 50 daily requests of the fr
 import argparse
 import asyncio
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -50,6 +51,7 @@ async def check(model: str) -> None:
     for name, user, hist, ok in CHECKS:
         history = [{'sender': s, 'body': b, 'data': d} for s, b, d in hist]
         ctx = brains.Context(user=user, history=history, tools=tools_for(user['role']))
+        t0 = time.monotonic()
         try:
             d = await brains.LiveBrain().decide(ctx)
             good = ok(d)
@@ -57,7 +59,7 @@ async def check(model: str) -> None:
         except brains.BrainUnavailable as e:
             good, shown = False, f'unavailable: {e}'
         passed += good
-        print(f"  {'PASS' if good else 'FAIL'}  {name}: {shown}")
+        print(f"  {'PASS' if good else 'FAIL'}  {name} ({time.monotonic() - t0:.1f} s): {shown}")
     print(f'{model}: {passed} of {len(CHECKS)}\n')
 
 

@@ -13,7 +13,7 @@ export function Logo({ subtitle }: { subtitle?: string }) {
     <span className="inline-flex items-center gap-2.5">
       <span aria-hidden className="grid size-8 place-items-center rounded-md bg-primary text-label-16 text-primary-foreground">T</span>
       <span className="leading-tight">
-        <span className="block text-label-16 text-foreground">Thales University</span>
+        <span className="block whitespace-nowrap text-label-16 text-foreground">Thales University</span>
         {subtitle && <span className="block text-body-12 text-muted-foreground">{subtitle}</span>}
       </span>
     </span>
@@ -56,7 +56,8 @@ export function StudentShell() {
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={linkClass}>{l.label}</NavLink>)}
           </nav>
           <div className="ml-auto flex items-center gap-1 md:gap-2">
-            <Link to="/assistant" className={clsx(buttonClass('accent', 'sm'), 'hidden sm:inline-flex')}><MessageCircle className="size-4" aria-hidden />Ask assistant</Link>
+            <Link to="/assistant" className={clsx(buttonClass('accent', 'sm'), 'max-sm:hidden')}><MessageCircle className="size-4" aria-hidden />Ask assistant</Link>
+            <Link to="/assistant" aria-label="Ask assistant" className="grid size-10 place-items-center rounded-md bg-accent text-accent-foreground sm:hidden"><MessageCircle className="size-5" /></Link>
             <ThemeButton />
             <Link to="/notifications" aria-label={hasUnread ? 'Notifications, you have unread messages' : 'Notifications'} className="relative grid size-10 place-items-center rounded-md text-foreground hover:bg-surface-muted">
               <Bell className="size-5" />
@@ -66,7 +67,7 @@ export function StudentShell() {
               <span aria-hidden className="grid size-8 place-items-center rounded-full bg-primary-subtle text-label-12 text-primary-subtle-foreground">{user?.initials}</span>
               <span className="text-label-14 text-foreground">{user?.name}</span>
             </span>
-            <button type="button" className={clsx(buttonClass('ghost', 'sm'), 'hidden md:inline-flex')} onClick={async () => { await signOut(); navigate('/login') }}>Log out</button>
+            <button type="button" className={clsx(buttonClass('ghost', 'sm'), 'max-md:hidden')} onClick={async () => { await signOut(); navigate('/login') }}>Log out</button>
             <button type="button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center rounded-md hover:bg-surface-muted lg:hidden">
               {open ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>

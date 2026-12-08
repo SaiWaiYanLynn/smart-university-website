@@ -26,6 +26,12 @@ settings = Settings()
 _started = time.monotonic()
 
 
+def restart_clock() -> None:
+    """Starts the demo clock again at demo_start. A demo reset calls it, so the dates stay right after hours of running."""
+    global _started
+    _started = time.monotonic()
+
+
 def now() -> datetime:
     """The current time of the demo clock."""
     start = datetime.fromisoformat(settings.demo_start)

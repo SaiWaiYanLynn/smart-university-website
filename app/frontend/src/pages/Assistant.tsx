@@ -76,7 +76,7 @@ export default function Assistant() {
               <p>The assistant is paused. Write here and a staff member reads it. This chat updates by itself.</p></Banner></div>
           )}
           <Composer onSend={(text, file) => send.mutate({ text, file })} disabled={send.isPending || !t} allowPhoto sampleSlip
-            placeholder="Ask about rooms, bookings or fees" note={paused ? undefined : 'Send a photo of your payment slip and a staff member will check it.'} />
+            placeholder="Ask about rooms or fees" note={paused ? undefined : 'Send a photo of your payment slip and a staff member will check it.'} />
         </section>
         <aside className="space-y-4" aria-label="Details">
           <TracePanel trace={lastTrace} />

@@ -4,7 +4,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from . import auth, db
-from .config import now, settings
+from .config import now, restart_clock, settings
 from .routes_chat import router as chat_router
 from .routes_staff import router as staff_router
 from .routes_student import router as student_router
@@ -59,6 +59,7 @@ def reset():
     """Puts all sample data back to its start. Used before a demonstration and by the tests."""
     db.init(reset=True)
     auth.reset_state()
+    restart_clock()
     return {'ok': True}
 
 

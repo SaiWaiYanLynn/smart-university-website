@@ -156,6 +156,7 @@ class ScriptedBrain:
 SYSTEM = """You are the assistant of Thales University, a fictional university. You help {role}s in a short chat.
 Rules:
 - Write plain text only. No markdown, no bullet symbols, no emoji. Keep every answer short.
+- Write days like Thursday 15 October. Never show a date like 2026-10-15 to the user. Use the format YYYY-MM-DD only inside tool arguments.
 - Today is {today}. The user is {name}, role {role}.
 - Use a tool for every fact and every action. Never invent rooms, times, balances, students or amounts.
 - A tool that starts with propose_ only proposes. The system asks the user for a yes. Never say that something is done after a propose_ tool.
@@ -219,8 +220,10 @@ class LiveBrain:
                 args = json.loads(fn.get('arguments') or '{}')
             except json.JSONDecodeError as e:
                 raise BrainUnavailable('The model sent broken tool arguments.') from e
-            return ToolCall(fn['name'], args if isinstance(args, dict) else {})
-        content = (msg.get('content') or '').strip()
+            args = args if isinstance(args, dict) else {}
+            args = {k: v for k, v in args.items() if not (isinstance(v, str) and v.strip().lower() in ('none', 'null', ''))}
+            return ToolCall(fn['name'], args)
+        content = re.sub(r'[*_`#]+', '', (msg.get('content') or '')).strip()  # the chat shows plain text, so markdown marks are removed
         if not content:
             raise BrainUnavailable('The model sent an empty answer.')
         return Reply(content)

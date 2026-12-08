@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banner, Card, ErrorState, LoadingBlock, PageHeader, StatCard, StatusPill, TableWrap, Td, Th } from '../components/ui'
+import { Banner, Card, ErrorState, LoadingBlock, PageHeader, ResponsiveTable, StatCard, StatusPill } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { thb } from '../lib/format'
@@ -37,17 +37,9 @@ export default function Fees() {
       )}
       <h2 className="mt-8 text-heading-24 text-foreground">Charges</h2>
       <div className="mt-3">
-        <TableWrap>
-          <thead><tr><Th>Item</Th><Th>Due date</Th><Th>Amount</Th><Th>Status</Th></tr></thead>
-          <tbody>
-            {f.items.map((i) => (
-              <tr key={i.id}>
-                <Td>{i.description}</Td><Td>{i.due}</Td><Td className="text-muted-foreground">{thb(i.amount)}</Td>
-                <Td>{i.status === 'paid' ? <StatusPill tone="success">Paid{i.paid_on ? `, ${i.paid_on}` : ''}</StatusPill> : f.slip_under_review ? <StatusPill tone="info">Slip under review</StatusPill> : <StatusPill tone="warning">Open</StatusPill>}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrap>
+        <ResponsiveTable rows={f.items} rowKey={(i) => i.id} columns={[
+          { header: 'Item', cell: (i) => i.description }, { header: 'Due date', cell: (i) => i.due }, { header: 'Amount', cell: (i) => thb(i.amount) },
+          { header: 'Status', cell: (i) => i.status === 'paid' ? <StatusPill tone="success">Paid{i.paid_on ? `, ${i.paid_on}` : ''}</StatusPill> : f.slip_under_review ? <StatusPill tone="info">Slip under review</StatusPill> : <StatusPill tone="warning">Open</StatusPill> }]} />
       </div>
     </div>
   )

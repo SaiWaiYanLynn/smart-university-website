@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Banner, buttonClass, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, StatusPill, TableWrap, Td, Th } from '../components/ui'
+import { Banner, buttonClass, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
 import { api } from '../lib/api'
 import type { Booking } from '../lib/types'
 import { BOOKING_LABEL, BOOKING_TONE } from './Dashboard'
@@ -28,18 +28,10 @@ export default function Bookings() {
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading your bookings" /> : q.data.items.length === 0 ? (
           <EmptyState title="No bookings here">Nothing matches this filter. <Link to="/assistant" className="text-primary underline">Ask the assistant to book a room.</Link></EmptyState>
         ) : (
-          <TableWrap>
-            <thead><tr><Th>Room</Th><Th>Date</Th><Th>Time</Th><Th>People</Th><Th>Status</Th></tr></thead>
-            <tbody>
-              {q.data.items.map((b) => (
-                <tr key={b.id} className="cursor-pointer hover:bg-surface-muted" onClick={() => navigate(`/bookings/${b.id}`)}>
-                  <Td><Link to={`/bookings/${b.id}`} className="text-primary underline-offset-4 hover:underline" onClick={(e) => e.stopPropagation()}>{b.room}</Link></Td>
-                  <Td>{b.weekday.slice(0, 3)} {b.date} 2026</Td><Td>{b.time}</Td><Td>{b.people}</Td>
-                  <Td><StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill></Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
+          <ResponsiveTable rows={q.data.items} rowKey={(b) => b.id} onRowClick={(b) => navigate(`/bookings/${b.id}`)} columns={[
+            { header: 'Room', cell: (b) => <Link to={`/bookings/${b.id}`} className="text-primary underline-offset-4 hover:underline" onClick={(e) => e.stopPropagation()}>{b.room}</Link> },
+            { header: 'Date', cell: (b) => `${b.weekday.slice(0, 3)} ${b.date} 2026` }, { header: 'Time', cell: (b) => b.time }, { header: 'People', cell: (b) => b.people },
+            { header: 'Status', cell: (b) => <StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill> }]} />
         )}
       </div>
       <Banner tone="info" title="You can cancel up to 2 hours before the start time" className="mt-6">After that the booking stays and the room is held for your group.</Banner>
