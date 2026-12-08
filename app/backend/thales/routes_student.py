@@ -61,7 +61,7 @@ def dashboard(user=Depends(student)):
         'next_booking': {'title': nxt['when'], 'note': f"{nxt['room']}, {nxt['date']}"} if nxt else {'title': 'None', 'note': 'No upcoming booking'},
         'next_class': {'title': 'Thu 09:00', 'note': 'ICT430 Mobile Applications, Lab 2'},
         'gpa': {'title': '3.43', 'note': '66 of 132 credits earned'},
-        'loans': {'title': '2 books', 'note': 'Next due on 22 October'},
+        'loans': {'title': '2 books', 'note': 'Next due on 18 December'},
         'requests': reqs[:3], 'bookings': upcoming[:3],
     }
 

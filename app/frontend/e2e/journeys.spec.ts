@@ -121,7 +121,7 @@ test('T2: staff send a fee reminder after a yes', async ({ browser }) => {
   await john.goto('/notifications')
   await expect(john.getByText('Tuition fee reminder')).toBeVisible()
   await john.goto('/assistant')
-  await expect(john.getByText(/Hello John\. Your tuition fee of 12,500 THB is due on 27 November/).first()).toBeVisible()
+  await expect(john.getByText(/Hello John\. Your tuition fee of 12,500 THB is due on 18 December/).first()).toBeVisible()
 })
 
 test('login: a wrong password shows the error and the tries left', async ({ page }) => {

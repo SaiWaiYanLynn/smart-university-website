@@ -15,11 +15,11 @@ const PROGRAMS = [
   ['BEng Software Engineering', 'Undergraduate, 4 years', 'Design, build and test large software systems.'],
 ]
 const NEWS = [
-  ['Academic, 12 October 2026', 'Semester 2 registration opens', 'Registration runs from 2 to 13 November. Pay any outstanding balance first.'],
-  ['Campus, 10 October 2026', 'Library extended hours', 'The Library stays open until 22:00 from 19 October to the end of the exam period.'],
-  ['Library, 8 October 2026', 'Study rooms in Learning Commons', 'Rooms C1 and C2 are bookable through the assistant.'],
+  ['Academic, 7 December 2026', 'Final exams begin on 21 December', 'Check your timetable, and pay any outstanding balance first.'],
+  ['Campus, 4 December 2026', 'Library extended hours', 'The Library stays open until 22:00 from 14 December to the end of the exam period.'],
+  ['Library, 1 December 2026', 'Study rooms in Learning Commons', 'Rooms C1 and C2 are bookable through the assistant.'],
 ]
-const DATES = [['2 November', 'Semester 2 registration opens'], ['27 November', 'Tuition payment deadline'], ['21 December', 'Semester 1 final exams begin']]
+const DATES = [['18 December', 'Tuition payment deadline'], ['21 December', 'Semester 1 final exams begin'], ['11 January', 'Semester 2 starts']]
 
 const wrap = 'mx-auto max-w-[1120px] px-4 md:px-6'
 

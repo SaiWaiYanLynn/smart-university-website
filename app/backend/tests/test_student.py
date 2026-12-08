@@ -19,11 +19,11 @@ def test_dashboard_matches_the_sample_data(client):
     h = sign_in(client)
     d = client.get('/api/dashboard', headers=h).json()
     assert d['name'] == 'Wai Yan Lynn'
-    assert d['today'] == 'Thursday 15 October 2026'
+    assert d['today'] == 'Tuesday 15 December 2026'
     assert d['balance']['amount'] == 12500
     assert d['open_requests']['count'] == 1
-    assert d['next_booking']['note'] == 'Learning Commons C2, 20 October'
-    assert d['balance']['note'] == 'Due 27 Nov'
+    assert d['next_booking']['note'] == 'Learning Commons C2, 21 December'
+    assert d['balance']['note'] == 'Due 18 Dec'
 
 
 def test_cancel_opens_the_slot_again(client):
@@ -52,7 +52,7 @@ def test_late_cancel_is_refused(client):
     from thales.config import settings
     h = sign_in(client)
     old = settings.demo_start
-    settings.demo_start = '2026-10-20T09:00:00'  # one hour before the booking at 10:00
+    settings.demo_start = '2026-12-21T09:00:00'  # one hour before the booking at 10:00
     try:
         r = client.post('/api/bookings/1/cancel', headers=h)
     finally:

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     upload_dir: str = str(BASE / 'uploads')
     # The prototype runs on a demo clock so that the dates match the Figma designs.
     # The clock starts at demo_start and moves with real time. Set demo_frozen to stop it.
-    demo_start: str = '2026-10-15T09:00:00'
+    demo_start: str = '2026-12-15T09:00:00'
     demo_frozen: bool = False
     openrouter_api_key: str = ''
     openrouter_model: str = 'openai/gpt-oss-20b:free'

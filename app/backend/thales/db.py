@@ -76,8 +76,7 @@ ROOMS = [
 ]
 # Start hours of the two-hour slots of each room.
 SLOT_HOURS = {'B2': (9, 11, 13, 15), 'B4': (10, 12, 14, 16), 'C1': (9, 11, 13, 15), 'C2': (10, 12, 14, 16)}
-# Days with free slots, counted from the demo date (Thursday 15 October 2026). Weekends are left out.
-SLOT_DAYS = (0, 1, 4, 5, 6, 7, 8, 11, 12, 13)
+SLOT_DAYS = 21  # rooms have slots on the weekdays of the three weeks from the demo date
 
 
 def connect() -> sqlite3.Connection:
@@ -124,17 +123,17 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     con.executemany('INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?)', USERS)
     con.executemany('INSERT INTO rooms VALUES (?,?,?,?)', ROOMS)
     for room_id, _n, _c, _p in ROOMS:
-        for d in SLOT_DAYS:
+        for d in (d for d in range(SLOT_DAYS) if (day0 + timedelta(days=d)).weekday() < 5):
             for h in SLOT_HOURS[room_id]:
                 s = day0 + timedelta(days=d, hours=h)
                 con.execute('INSERT INTO slots (room_id, start_at, end_at) VALUES (?,?,?)', (room_id, iso(s), iso(s + timedelta(hours=2))))
-    # An existing booking so that the dashboard has a next booking: Learning Commons C2 on Tuesday 20 October, 10:00.
-    row = con.execute("SELECT id FROM slots WHERE room_id='C2' AND start_at=?", (iso(day0 + timedelta(days=5, hours=10)),)).fetchone()
+    # An existing booking so that the dashboard has a next booking: Learning Commons C2, next Monday, 10:00.
+    row = con.execute("SELECT id FROM slots WHERE room_id='C2' AND start_at=?", (iso(day0 + timedelta(days=6, hours=10)),)).fetchone()
     con.execute("UPDATE slots SET status='booked' WHERE id=?", (row['id'],))
     con.execute("INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)", (row['id'], 'u_wyl', 3, iso(start - timedelta(days=2))))
     for uid in ('u_wyl', 'u_john'):
         con.execute("INSERT INTO charges (user_id, description, amount, due_date) VALUES (?,?,?,?)",
-                    (uid, 'Tuition, Semester 1/2026', 12500, '2026-11-27'))
+                    (uid, 'Tuition, Semester 1/2026', 12500, '2026-12-18'))
     for desc, due, paid_at in (('Tuition, Semester 1/2025', '2025-06-27', '2025-06-20T10:15:00'), ('Tuition, Semester 2/2025', '2025-11-27', '2025-11-18T09:40:00')):
         cur = con.execute("INSERT INTO charges (user_id, description, amount, due_date, status) VALUES (?,?,?,?, 'paid')", ('u_wyl', desc, 12500, due))
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, 12500, 'u_sk', paid_at))
@@ -147,7 +146,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     reqs = [('REQ-2026-0481', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',
              [('submitted', 1, 14, 31), ('under_review', 0, 8, 45)]),
             ('REQ-2026-0455', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
-             [('submitted', 10, 10, 5), ('under_review', 9, 9, 20), ('ready', 6, 15, 40)]),
+             [('submitted', 11, 10, 5), ('under_review', 8, 9, 20), ('ready', 6, 15, 40)]),
             ('REQ-2026-0398', 'Tuition payment letter', 1, desk, 'No fee', 'Student portal',
              [('submitted', 22, 11, 12), ('under_review', 21, 9, 0), ('ready', 20, 13, 30), ('collected', 19, 10, 15)]),
             ('REQ-2026-0352', 'Student ID card replacement', 1, desk, '100 THB, paid', 'Student portal',
@@ -158,7 +157,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 3  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 5  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
 
 
 def init(reset: bool = False) -> None:

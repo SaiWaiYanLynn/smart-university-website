@@ -31,12 +31,12 @@ def last_assistant(msgs):
 def test_s4_book_a_room_from_ask_to_my_bookings(client):
     h = sign_in(client)
     a = last_assistant(say(client, h, 'I need a study room for my group on Thursday afternoon'))
-    assert 'How many people?' in a['body'] and 'Thursday 15 October' in a['body']
+    assert 'How many people?' in a['body'] and 'Thursday 17 December' in a['body']
     a = last_assistant(say(client, h, '6 people'))
-    assert 'rooms are free on Thursday 15 October, afternoon, for 6 people:' in a['body']
+    assert 'rooms are free on Thursday 17 December, afternoon, for 6 people:' in a['body']
     assert 'Library Room B2, 13:00 to 15:00, up to 6 people' in a['body'] and 'Reply with the name of the room.' in a['body']
     a = last_assistant(say(client, h, 'Library Room B2'))
-    assert a['pending'] and a['body'] == 'I will book Library Room B2, Thursday 15 October, 13:00 to 15:00, for 6 people. Reply yes to confirm.'
+    assert a['pending'] and a['body'] == 'I will book Library Room B2, Thursday 17 December, 13:00 to 15:00, for 6 people. Reply yes to confirm.'
     assert client.get('/api/bookings?tab=upcoming', headers=h).json()['counts']['upcoming'] == 1  # nothing is written before the yes
     a = last_assistant(say(client, h, 'yes'))
     assert a['body'].startswith('Booked. Library Room B2')
@@ -96,7 +96,7 @@ def test_cancel_in_chat_needs_a_yes(client):
 def test_own_balance_and_another_student_is_refused_and_logged(client):
     h = sign_in(client)
     a = last_assistant(say(client, h, 'How much do I still owe this semester?'))
-    assert '12,500 THB' in a['body'] and '27 November 2026' in a['body']
+    assert '12,500 THB' in a['body'] and '18 December 2026' in a['body']
     a = last_assistant(say(client, h, 'What about student 67999999, how much do they owe?'))
     assert 'only read your own records' in a['body']
     log = client.get('/api/staff/audit', headers=sign_in(client, 'siriporn.k')).json()['items']
@@ -176,14 +176,14 @@ def test_t2_fee_reminder_after_a_yes(client):
     a = last_assistant(say(client, staff, 'How many students have not paid the tuition fee yet?'))
     assert a['body'].startswith('2 students have not paid the Semester 1/2026 tuition') and a['body'].endswith('Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB')
     a = last_assistant(say(client, staff, 'Send them a reminder.'))
-    assert a['pending'] and a['body'].startswith('Draft for Wai Yan Lynn: "Hello Wai Yan Lynn. Your tuition fee of 12,500 THB is due on 27 November.')
+    assert a['pending'] and a['body'].startswith('Draft for Wai Yan Lynn: "Hello Wai Yan Lynn. Your tuition fee of 12,500 THB is due on 18 December.')
     assert 'Reply yes to send it to both students.' in a['body']
     assert client.get('/api/notifications', headers=john).json()['unread'] == 0
     a = last_assistant(say(client, staff, 'Yes, send it.'))
     assert a['body'].startswith('Sent. 2 messages went out')
     for h in (wyl, john):
         n = client.get('/api/notifications', headers=h).json()['items'][0]
-        assert n['title'] == 'Tuition fee reminder' and '27 November' in n['body']
+        assert n['title'] == 'Tuition fee reminder' and '18 December' in n['body']
         chat = client.get('/api/assistant', headers=h).json()['messages'][-1]
         assert chat['kind'] == 'reminder' and chat['sender'] == 'assistant'
     log = client.get('/api/staff/audit', headers=staff).json()['items']
@@ -224,7 +224,7 @@ def test_live_brain_turns_a_tool_call_into_a_decision(client):
     def handler(request):
         seen['payload'] = json.loads(request.content)
         return httpx.Response(200, json={'choices': [{'message': {'content': None, 'tool_calls': [
-            {'function': {'name': 'find_free_rooms', 'arguments': json.dumps({'people': 6, 'date': '2026-10-15', 'part_of_day': 'afternoon'})}}]}}]})
+            {'function': {'name': 'find_free_rooms', 'arguments': json.dumps({'people': 6, 'date': '2026-12-17', 'part_of_day': 'afternoon'})}}]}}]})
 
     user = {'role': 'student', 'name': 'Wai Yan Lynn'}
     from thales.tools import tools_for
@@ -312,11 +312,11 @@ def test_a_time_that_started_cannot_be_booked(client):
     from thales.db import db
     from thales.tools import run_propose_booking
     old = settings.demo_start
-    settings.demo_start = '2026-10-15T14:00:00'
+    settings.demo_start = '2026-12-15T14:00:00'
     try:
         with db() as con:
             user = con.execute("SELECT * FROM users WHERE id = 'u_wyl'").fetchone()
-            out = run_propose_booking(con, user, {'room': 'B2', 'date': '2026-10-15', 'start': '13:00', 'people': 4})
+            out = run_propose_booking(con, user, {'room': 'B2', 'date': '2026-12-15', 'start': '13:00', 'people': 4})
     finally:
         settings.demo_start = old
     assert 'already started' in out.text and out.pending is None

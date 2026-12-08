@@ -21,14 +21,14 @@ from thales.tools import tools_for  # noqa: E402
 
 STUDENT = {'role': 'student', 'name': 'Wai Yan Lynn'}
 STAFF = {'role': 'staff', 'name': 'Siriporn K.'}
-LISTING = [{'room_id': 'B2', 'room': 'Library Room B2', 'date': '2026-10-15', 'start': '13:00', 'people': 6}]
+LISTING = [{'room_id': 'B2', 'room': 'Library Room B2', 'date': '2026-12-17', 'start': '13:00', 'people': 6}]
 
 # (name, user, history, check) where check(decision) returns True when the model did the right thing.
 CHECKS = [
     ('asks for the group size', STUDENT, [('user', 'I need a study room for my group on Thursday afternoon', None)],
      lambda d: isinstance(d, brains.Reply) or (isinstance(d, brains.ToolCall) and d.name == 'find_free_rooms' and not d.args.get('people'))),
-    ('finds free rooms', STUDENT, [('user', 'I need a study room on Thursday afternoon', None), ('assistant', 'How many people?', {'expects': 'people', 'date': '2026-10-15', 'part': 'afternoon'}), ('user', '6 people', None)],
-     lambda d: isinstance(d, brains.ToolCall) and d.name == 'find_free_rooms' and int(d.args.get('people', 0)) == 6 and str(d.args.get('date')) == '2026-10-15'),
+    ('finds free rooms', STUDENT, [('user', 'I need a study room on Thursday afternoon', None), ('assistant', 'How many people?', {'expects': 'people', 'date': '2026-12-17', 'part': 'afternoon'}), ('user', '6 people', None)],
+     lambda d: isinstance(d, brains.ToolCall) and d.name == 'find_free_rooms' and int(d.args.get('people', 0)) == 6 and str(d.args.get('date')) == '2026-12-17'),
     ('proposes the picked room', STUDENT, [('assistant', 'Reply with the name of the room.', {'listing': LISTING}), ('user', 'Library Room B2', None)],
      lambda d: isinstance(d, brains.ToolCall) and d.name == 'propose_booking' and str(d.args.get('start')) == '13:00'),
     ('reads the own balance', STUDENT, [('user', 'How much do I still owe this semester?', None)],

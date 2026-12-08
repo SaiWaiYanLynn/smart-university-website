@@ -17,7 +17,7 @@ _ROWS = [
      'miss exam, missed exam, miss an exam, miss my exam, make-up exam, makeup exam, sick exam'),
     ('3.2', 'Exams and grades', 'Grade appeals', 'You can appeal a grade within 14 days after the grade is published. Write to the Registrar and give your reason.',
      'appeal, grade appeal, wrong grade, check my grade'),
-    ('4.1', 'Fees and payment', 'Payment deadline and method', 'Tuition for Semester 1/2026 is due on 27 November 2026. Pay by bank transfer to the University account, then send the slip in the chat. A staff member checks every slip.',
+    ('4.1', 'Fees and payment', 'Payment deadline and method', 'Tuition for Semester 1/2026 is due on 18 December 2026. Pay by bank transfer to the University account, then send the slip in the chat. A staff member checks every slip.',
      'deadline, due date, how to pay, pay tuition, pay my tuition, payment method, bank transfer, slip, pay the fee'),
     ('4.2', 'Fees and payment', 'Late payment', 'A late payment has a fee of 500 THB. Course registration for the next semester stays closed until the balance is 0 THB.',
      'late payment, pay late, late fee, penalty, not paid in time'),

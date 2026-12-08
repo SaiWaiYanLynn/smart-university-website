@@ -1,7 +1,7 @@
 # Thales University prototype
 
 A working prototype of the Smart University Website. The frontend is React and Vite. The backend is FastAPI with SQLite.
-All data is sample data about the fictional Thales University. The demo clock starts on Thursday 15 October 2026, 09:00, so the dates match the Figma designs.
+All data is sample data about the fictional Thales University. The demo clock starts on Tuesday 15 December 2026, 09:00, the day of the final presentation.
 
 ## Run it
 
