@@ -40,7 +40,7 @@ export default function Dashboard() {
         <div className="flex items-center justify-between px-6 pt-5"><h2 className="text-heading-20 text-foreground">My requests</h2><Link to="/requests" className="text-label-14 text-foreground underline-offset-4 hover:underline">View all</Link></div>
         <div className="p-4">
           <ResponsiveTable rows={d.requests} rowKey={(r) => r.id} columns={[
-            { header: 'Reference', cell: (r) => r.id }, { header: 'Type', cell: (r) => r.type }, { header: 'Submitted', cell: (r) => r.submitted },
+            { header: 'Reference', cell: (r) => <Link to={`/requests/${r.id}`} className="text-primary underline-offset-4 hover:underline">{r.id}</Link> }, { header: 'Type', cell: (r) => r.type }, { header: 'Submitted', cell: (r) => r.submitted },
             { header: 'Status', cell: (r) => <StatusPill tone={REQUEST_TONE[r.status] ?? 'neutral'}>{r.status_label}</StatusPill> }]} />
         </div>
       </Card>

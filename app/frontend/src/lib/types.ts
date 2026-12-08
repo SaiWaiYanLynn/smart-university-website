@@ -150,3 +150,16 @@ export interface AuditItem {
   target: string
   detail: string
 }
+
+export interface RequestDetail {
+  id: string
+  type: string
+  status: string
+  status_label: string
+  copies: number
+  delivery: string
+  fee: string
+  channel: string
+  submitted_at: string
+  steps: { status: string; label: string; at: string | null }[]
+}

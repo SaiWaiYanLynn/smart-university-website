@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Logo, ThemeButton } from '../components/AppShell'
 import { Banner, Button, Card, DemoLabel, TextField } from '../components/ui'
 import { ApiError } from '../lib/api'
@@ -57,7 +57,7 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:px-6"><Logo /><ThemeButton /></div>
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:px-6"><Link to="/" aria-label="Thales University, public home page"><Logo /></Link><ThemeButton /></div>
       </header>
       <main className="mx-auto flex max-w-[1120px] flex-col items-center px-4 py-10 md:py-14">
         <Logo subtitle="Student Services" />

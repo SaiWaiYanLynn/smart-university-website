@@ -8,9 +8,11 @@ import BookingDetail from './pages/BookingDetail'
 import Bookings from './pages/Bookings'
 import Dashboard from './pages/Dashboard'
 import Fees from './pages/Fees'
+import Home from './pages/Home'
 import Login, { homeFor } from './pages/Login'
 import NotFound from './pages/NotFound'
 import Notifications from './pages/Notifications'
+import RequestDetail from './pages/RequestDetail'
 import Requests from './pages/Requests'
 import { AuditLog, ConversationDetail, Conversations, Queue, StaffAssistant } from './pages/StaffPages'
 
@@ -25,7 +27,7 @@ function Protected({ role, children }: { role: Role; children: React.ReactNode }
 function Start() {
   const { user, loading } = useAuth()
   if (loading) return null
-  return <Navigate to={user ? homeFor(user) : '/login'} replace />
+  return user ? <Navigate to={homeFor(user)} replace /> : <Home />
 }
 
 export default function App() {
@@ -38,6 +40,7 @@ export default function App() {
         <Route path="/assistant" element={<Assistant />} />
         <Route path="/fees" element={<Fees />} />
         <Route path="/requests" element={<Requests />} />
+        <Route path="/requests/:id" element={<RequestDetail />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/notifications" element={<Notifications />} />

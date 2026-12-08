@@ -58,3 +58,15 @@ def test_late_cancel_is_refused(client):
     finally:
         settings.demo_start = old
     assert r.status_code == 409 and '2 hours' in r.json()['detail']
+
+
+def test_a_request_shows_the_states_it_reached(client):
+    h = sign_in(client)
+    assert len(client.get('/api/requests', headers=h).json()['items']) == 4
+    r = client.get('/api/requests/REQ-2026-0481', headers=h).json()
+    assert r['status_label'] == 'Under review'
+    assert [bool(s['at']) for s in r['steps']] == [True, True, False, False]
+
+
+def test_a_student_cannot_open_the_request_of_another(client):
+    assert client.get('/api/requests/REQ-2026-0481', headers=sign_in(client, '67111422')).status_code == 404

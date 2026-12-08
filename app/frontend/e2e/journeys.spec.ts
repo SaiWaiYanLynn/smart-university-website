@@ -141,7 +141,7 @@ test('a student cannot open the staff console', async ({ page }) => {
 test('phone width: no page scrolls sideways', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, 'Wai Yan Lynn')
-  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests']) {
+  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests', '/requests/REQ-2026-0481']) {
     await page.goto(path)
     await expect(page.getByRole('banner')).toBeVisible()
     await page.waitForTimeout(300)
@@ -161,6 +161,8 @@ test('phone width: no page scrolls sideways', async ({ page, browser }) => {
 
 test('a demo reset sends an open page back to the login page', async ({ page, request }) => {
   await signIn(page, 'Wai Yan Lynn')
+  // Wait until the dashboard has its data. A call still on the way would meet the reset and redirect before the click.
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible()
   await request.post(`${API}/api/demo/reset`)
   await page.getByRole('link', { name: 'Fees', exact: true }).click()
   await expect(page).toHaveURL(/\/login/)
@@ -173,4 +175,37 @@ test('a message that fails to send stays in the box', async ({ page }) => {
   await say(page, 'How much do I owe?')
   await expect(page.getByText('The message was not sent', { exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('How much do I owe?')
+})
+
+test('the public home page leads to the login page and fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /One place for everything/ })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.getByRole('link', { name: 'Log in to your portal' }).click()
+  await expect(page).toHaveURL(/\/login/)
+})
+
+test('requests: the tabs filter and a row opens the timeline', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/requests')
+  await page.getByRole('button', { name: /^Closed/ }).click()
+  await expect(page.getByRole('link', { name: 'REQ-2026-0481' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Open/ }).click()
+  await page.getByRole('link', { name: 'REQ-2026-0481' }).click()
+  await expect(page.getByRole('heading', { name: 'Progress' })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Under review' }).first()).toBeVisible()
+})
+
+test('audit log: staff filter the refused calls and search', async ({ page, browser }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.goto('/assistant')
+  await say(page, 'How much does student 67999999 owe?')
+  await expect(page.getByText(/only read your own records/)).toBeVisible()
+  const staff = await newUser(browser, 'Siriporn')
+  await staff.goto('/staff/audit')
+  await staff.getByRole('button', { name: /^Refused/ }).click()
+  await expect(staff.getByText('blocked.read').filter({ visible: true })).toBeVisible()
+  await staff.getByRole('searchbox').fill('nothing like this')
+  await expect(staff.getByText('No record matches')).toBeVisible()
 })

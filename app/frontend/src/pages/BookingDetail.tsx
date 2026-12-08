@@ -3,10 +3,9 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Banner, Button, Card, Dialog, ErrorState, LoadingBlock, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
+import { stamp } from '../lib/format'
 import type { Booking } from '../lib/types'
 import { BOOKING_LABEL, BOOKING_TONE } from './Dashboard'
-
-const stamp = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
 export default function BookingDetail() {
   const { id } = useParams()

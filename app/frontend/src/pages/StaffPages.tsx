@@ -3,7 +3,7 @@ import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, buttonClass, Card, DemoLabel, EmptyState, ErrorState, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
+import { Banner, Button, buttonClass, Card, DemoLabel, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { AuditItem, QueueItem, StaffConversation, StaffConversationRow, Thread } from '../lib/types'
@@ -157,16 +157,32 @@ export function StaffAssistant() {
 }
 
 /* ---------- Audit log ---------- */
+type Kind = 'all' | 'change' | 'read' | 'refused'
+const kindOf = (action: string): Kind => (/^blocked\.|\.(refused|conflict|skipped)$/.test(action) ? 'refused' : action.startsWith('read.') ? 'read' : 'change')
+
 export function AuditLog() {
+  const [kind, setKind] = useState<Kind>('all')
+  const [search, setSearch] = useState('')
   const q = useQuery({ queryKey: ['staff-audit'], queryFn: () => api<{ items: AuditItem[] }>('/staff/audit'), refetchInterval: 5000 })
+  const all = q.data?.items ?? []
+  const needle = search.trim().toLowerCase()
+  const shown = all.filter((a) => (kind === 'all' || kindOf(a.action) === kind) && (!needle || `${a.actor} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(needle)))
+  const count = (k: Kind) => all.filter((a) => k === 'all' || kindOf(a.action) === k).length
   return (
     <div>
       <PageHeader title="Audit log" subtitle="Every change, every personal read and every refused call." />
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <FilterChips<Kind> label="Filter by kind" value={kind} onChange={setKind} items={[{ key: 'all', label: 'All', count: count('all') }, { key: 'change', label: 'Changes', count: count('change') }, { key: 'read', label: 'Reads', count: count('read') }, { key: 'refused', label: 'Refused', count: count('refused') }]} />
+        <input type="search" aria-label="Search the audit log" placeholder="Search name, ID or action" value={search} onChange={(e) => setSearch(e.target.value)}
+          className="min-h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-body-14 text-foreground placeholder:text-muted-foreground sm:w-64" />
+      </div>
+      <div className="mt-4">
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={4} label="Loading the audit log" /> : q.data.items.length === 0 ? (
           <EmptyState title="The audit log is empty">Records show here when someone changes data.</EmptyState>
+        ) : shown.length === 0 ? (
+          <EmptyState title="No record matches">Choose another filter or clear the search.</EmptyState>
         ) : (
-          <ResponsiveTable rows={q.data.items} rowKey={(a) => a.id} columns={[
+          <ResponsiveTable rows={shown} rowKey={(a) => a.id} columns={[
             { header: 'Time', cell: (a) => a.time }, { header: 'Who', cell: (a) => a.actor },
             { header: 'Action', cell: (a) => <code className="rounded bg-surface-muted px-1 text-body-12">{a.action}</code> },
             { header: 'Target', cell: (a) => a.target }, { header: 'Detail', cell: (a) => <span className="text-muted-foreground">{a.detail}</span> }]} />

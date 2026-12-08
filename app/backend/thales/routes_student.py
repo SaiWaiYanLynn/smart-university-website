@@ -148,3 +148,16 @@ def read_all(user=Depends(student)):
 def requests(user=Depends(student)):
     with db() as con:
         return {'items': requests_of(con, user['id'])}
+
+
+@router.get('/requests/{request_id}')
+def request_detail(request_id: str, user=Depends(student)):
+    with db() as con:
+        r = con.execute('SELECT * FROM requests WHERE id = ? AND user_id = ?', (request_id, user['id'])).fetchone()
+        if r is None:
+            raise HTTPException(404, 'This request does not exist, or it is not yours.')
+        events = con.execute('SELECT status, at FROM request_events WHERE request_id = ? ORDER BY at', (request_id,)).fetchall()
+    reached = {e['status']: e['at'] for e in events}
+    return {'id': r['id'], 'type': r['type'], 'status': r['status'], 'status_label': STATUS_LABEL[r['status']], 'copies': r['copies'],
+            'delivery': r['delivery'], 'fee': r['fee'], 'channel': r['channel'], 'submitted_at': r['submitted_at'],
+            'steps': [{'status': k, 'label': STATUS_LABEL[k], 'at': reached.get(k)} for k in ('submitted', 'under_review', 'ready', 'collected')]}

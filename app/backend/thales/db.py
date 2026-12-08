@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), type TEXT NOT NULL,
-  submitted_at TEXT NOT NULL, status TEXT NOT NULL
+  submitted_at TEXT NOT NULL, status TEXT NOT NULL, copies INTEGER NOT NULL, delivery TEXT NOT NULL, fee TEXT NOT NULL, channel TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS request_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL REFERENCES requests(id), status TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id),
@@ -114,7 +117,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     """Resets all data to the sample data."""
     start = start or datetime.fromisoformat(settings.demo_start)
     day0 = start.replace(hour=0, minute=0, second=0, microsecond=0)
-    for t in ('pending_actions', 'messages', 'files', 'conversations', 'notifications', 'requests', 'payments', 'charges',
+    for t in ('pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
               'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
@@ -139,13 +142,23 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
              ('Request submitted', 'REQ-2026-0481, official transcript, 2 copies.', day0 - timedelta(days=1) + timedelta(hours=14, minutes=31), 1)]
     for title, body, at, read in notes:
         con.execute('INSERT INTO notifications (user_id, title, body, created_at, read) VALUES (?,?,?,?,?)', ('u_wyl', title, body, iso(at), read))
-    reqs = [('REQ-2026-0481', 'Official transcript, 2 copies', iso(day0 - timedelta(days=1)), 'under_review'),
-            ('REQ-2026-0455', 'Enrollment certificate', iso(day0 - timedelta(days=10)), 'ready'),
-            ('REQ-2026-0398', 'Tuition payment letter', iso(day0 - timedelta(days=22)), 'collected')]
-    con.executemany("INSERT INTO requests VALUES (?,?,?,?,?)", [(r[0], 'u_wyl', r[1], r[2], r[3]) for r in reqs])
+    # Each request: id, type, copies, delivery, fee, channel, and the states it reached as (state, days before today, hour, minute).
+    desk = 'Collect at the Registrar'
+    reqs = [('REQ-2026-0481', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',
+             [('submitted', 1, 14, 31), ('under_review', 0, 8, 45)]),
+            ('REQ-2026-0455', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
+             [('submitted', 10, 10, 5), ('under_review', 9, 9, 20), ('ready', 6, 15, 40)]),
+            ('REQ-2026-0398', 'Tuition payment letter', 1, desk, 'No fee', 'Student portal',
+             [('submitted', 22, 11, 12), ('under_review', 21, 9, 0), ('ready', 20, 13, 30), ('collected', 19, 10, 15)]),
+            ('REQ-2026-0352', 'Student ID card replacement', 1, desk, '100 THB, paid', 'Student portal',
+             [('submitted', 36, 13, 45), ('under_review', 35, 9, 10), ('ready', 33, 14, 0), ('collected', 32, 11, 25)])]
+    for rid, kind, copies, delivery, fee, channel, events in reqs:
+        times = [(state, iso(day0 - timedelta(days=d) + timedelta(hours=h, minutes=m))) for state, d, h, m in events]
+        con.execute('INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?)', (rid, 'u_wyl', kind, times[0][1], times[-1][0], copies, delivery, fee, channel))
+        con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 2  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 3  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
 
 
 def init(reset: bool = False) -> None:
