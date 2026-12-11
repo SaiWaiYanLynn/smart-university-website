@@ -1,9 +1,9 @@
-"""Pages of the student portal: dashboard, bookings, fees, notifications and requests."""
+"""Pages of the student portal: dashboard, studies, library, bookings, fees, notifications and requests."""
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import auth, documents, handbook
+from . import academics, auth, documents, handbook, library
 from .common import audit, day_label, parse, time_range, when_label
 from .config import now
 from .db import db, iso, tx
@@ -52,6 +52,8 @@ def dashboard(user=Depends(student)):
         reqs = requests_of(con, user['id'])
         open_reqs = [r for r in reqs if r['status'] in ('submitted', 'under_review')]
         bookings = bookings_of(con, user['id'])
+        loans = library.loans_of(con, user['id'])
+    cls, record = academics.next_class(user['id']), academics.transcript(user['id'])
     upcoming = [b for b in bookings if b['status'] == 'confirmed' and parse(b['start_at']) >= t]
     nxt = upcoming[0] if upcoming else None
     return {
@@ -59,9 +61,9 @@ def dashboard(user=Depends(student)):
         'balance': {'amount': balance, 'note': note},
         'open_requests': {'count': len(open_reqs), 'note': (open_reqs[0]['id'] + ' is ' + open_reqs[0]['status_label'].lower()) if open_reqs else 'No open request'},
         'next_booking': {'title': nxt['when'], 'note': f"{nxt['room']}, {nxt['date']}"} if nxt else {'title': 'None', 'note': 'No upcoming booking'},
-        'next_class': {'title': 'Thu 09:00', 'note': 'ICT430 Mobile Applications, Lab 2'},
-        'gpa': {'title': '3.43', 'note': '66 of 132 credits earned'},
-        'loans': {'title': '2 books', 'note': 'Next due on 18 December'},
+        'next_class': {'title': f"{cls['when']} {cls['start']}", 'note': f"{cls['code']} {cls['title']}, {cls['room']}"} if cls else {'title': 'None', 'note': 'No class in your timetable'},
+        'gpa': {'title': f"{record['gpa']:.2f}", 'note': f"{record['credits']} of {record['required']} credits earned"} if record['gpa'] is not None else {'title': 'None', 'note': 'No grade yet'},
+        'loans': {'title': f"{len(loans)} book{'s' if len(loans) != 1 else ''}", 'note': f"Next due on {loans[0]['due_short']}" if loans else 'No book on loan'},
         'requests': reqs[:3], 'bookings': upcoming[:3],
     }
 
@@ -113,6 +115,32 @@ def cancel_booking(booking_id: int, user=Depends(student)):
             con.execute("UPDATE slots SET status = 'open' WHERE id = (SELECT slot_id FROM bookings WHERE id = ?)", (booking_id,))
             audit(con, user, 'booking.cancel', f'booking {booking_id}', f"{r['room_name']} {r['start_at']}")
         return booking_json(own_booking(con, booking_id, user))
+
+
+@router.get('/studies')
+def studies(user=Depends(student)):
+    with db() as con:
+        audit(con, user, 'read.grades', f"student {user['student_no']}", 'Own timetable and grades')
+    return {'semester': academics.SEMESTER, 'today': now().weekday(), 'timetable': academics.timetable(user['id']),
+            'next': academics.next_class(user['id'])} | academics.transcript(user['id'])
+
+
+@router.get('/library')
+def library_page(q: str = '', user=Depends(student)):
+    with db() as con:
+        return {'loans': library.loans_of(con, user['id']), 'books': library.search(con, q[:80])}
+
+
+@router.post('/library/loans/{loan_id}/renew')
+def renew_loan(loan_id: int, user=Depends(student)):
+    with db() as con:
+        if not any(x['id'] == loan_id for x in library.loans_of(con, user['id'])):
+            raise HTTPException(404, 'This loan does not exist, or it is not yours.')
+        with tx(con):
+            done, message = library.renew(con, user, loan_id)
+    if not done:
+        raise HTTPException(409, message)
+    return {'message': message}
 
 
 @router.get('/fees')

@@ -144,7 +144,7 @@ test('a student cannot open the staff console', async ({ page }) => {
 test('phone width: no page scrolls sideways', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, 'Wai Yan Lynn')
-  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests', '/requests/REQ-2026-0481']) {
+  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests', '/requests/REQ-2026-0481', '/studies', '/studies?tab=grades', '/library']) {
     await page.goto(path)
     await expect(page.getByRole('banner')).toBeVisible()
     await page.waitForTimeout(300)
@@ -256,4 +256,29 @@ test('staff record a payment with the button beside the slip', async ({ page, br
   await expect(staff.getByText(/No open charge\. Last payment: 12,500 THB on 15 December\./)).toBeVisible()
   await page.goto('/notifications')
   await expect(page.getByText('Payment recorded')).toBeVisible()
+})
+
+test('dashboard cards open the studies and library pages, and a loan is renewed', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.getByRole('link', { name: /^Grade point average/ }).click()
+  await expect(page.getByRole('heading', { name: /Semester 2\/2025/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Timetable' }).click()
+  await expect(page.getByText('ICT440 Project Studio', { exact: true })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library' }).click()
+  await page.getByRole('button', { name: 'Renew Clean Architecture' }).filter({ visible: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(page.getByText('Clean Architecture is now due on 1 January 2027.')).toBeVisible()
+  await page.getByRole('searchbox').fill('database')
+  await expect(page.getByText('Database System Concepts').filter({ visible: true })).toBeVisible()
+  await expect(page.getByText('The Pragmatic Programmer')).toHaveCount(0)
+})
+
+test('the student header fits every desktop width', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  for (const width of [1024, 1280, 1440, 1536]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.waitForTimeout(150)
+    const over = await page.evaluate(() => { const row = document.querySelector('header > div')!; return row.scrollWidth - row.clientWidth })
+    expect(over, `the header is too wide at ${width}`).toBeLessThanOrEqual(0)
+  }
 })

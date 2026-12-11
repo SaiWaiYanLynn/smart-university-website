@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Callable
 
-from . import documents, handbook
+from . import academics, documents, handbook, library
 from .common import audit, day_label, long_day, parse
 from .config import now
 from .db import iso, tx
@@ -397,6 +397,86 @@ def run_my_requests(con, user, args):
     return Outcome(f"Your open requests:\n{lines}", steps)
 
 
+# ------------------------------------------------------------------ studies and library
+def read_steps(spec: ToolSpec, what: str) -> list[dict]:
+    return [supervisor(spec), step('Records', f'Read {what}, read only'), step('Audit', 'Logged the read with your student ID')]
+
+
+def run_my_timetable(con, user, args):
+    spec = TOOLS['my_timetable']
+    audit(con, user, 'read.timetable', f"student {user['student_no']}", 'Own timetable')
+    steps = read_steps(spec, 'your timetable')
+    classes, nxt = academics.timetable(user['id']), academics.next_class(user['id'])
+    if not classes:
+        return Outcome('I found no class in your timetable.', steps)
+    lines = '\n'.join(f"{c['day']} {c['start']} to {c['end']}: {c['code']} {c['title']}, {c['room']}" for c in classes)
+    head = f"Your next class is {nxt['code']} {nxt['title']}, {nxt['when'].lower() if nxt['when'] in ('Today', 'Tomorrow') else 'on ' + nxt['when']} at {nxt['start']}, {nxt['room']}."
+    return Outcome(f"{head}\nYour week:\n{lines}", steps)
+
+
+def run_my_grades(con, user, args):
+    spec = TOOLS['my_grades']
+    audit(con, user, 'read.grades', f"student {user['student_no']}", 'Own grades')
+    steps = read_steps(spec, 'your grades')
+    record = academics.transcript(user['id'])
+    if record['gpa'] is None:
+        return Outcome('I found no grade on your record yet.', steps)
+    last = record['semesters'][0]
+    lines = '\n'.join(f"{c['code']} {c['title']}: {c['grade']}" for c in last['courses'])
+    return Outcome(f"Your grade point average is {record['gpa']:.2f}, with {record['credits']} of {record['required']} credits earned.\n{last['name']}, average {last['gpa']:.2f}:\n{lines}", steps)
+
+
+def run_my_loans(con, user, args):
+    spec = TOOLS['my_loans']
+    audit(con, user, 'read.loans', f"student {user['student_no']}", 'Own library loans')
+    steps = read_steps(spec, 'your library loans')
+    loans = library.loans_of(con, user['id'])
+    if not loans:
+        return Outcome('You have no book on loan.', steps)
+    lines = '\n'.join(f"{x['title']}, due {x['due_short']}" for x in loans)
+    return Outcome(f"You have {len(loans)} book{'s' if len(loans) != 1 else ''} on loan:\n{lines}", steps)
+
+
+def run_search_library(con, user, args):
+    spec = TOOLS['search_library']
+    query = str(args.get('query') or '').strip()
+    steps = [supervisor(spec), step('Records', 'Searched the library catalogue, read only')]
+    books = library.search(con, query) if query else []
+    if not query:
+        return Outcome('Which book or subject do you need? For example: books about database systems.', steps)
+    if not books:
+        return Outcome(f'I found no book for "{query}" in the catalogue.', steps)
+    lines = '\n'.join(f"{b['title']}, {b['author']}: {b['available']} of {b['copies']} available" for b in books[:5])
+    more = f' The first 5 of {len(books)}:' if len(books) > 5 else ''
+    return Outcome(f'Books for "{query}".{more}\n{lines}', steps)
+
+
+def run_propose_renew(con, user, args):
+    spec = TOOLS['propose_renew_loan']
+    q = str(args.get('title') or '').strip().lower()
+    loans = library.loans_of(con, user['id'])
+    steps = [supervisor(spec)]
+    if not loans:
+        return Outcome('You have no book on loan.', steps + [step('Request', 'Found no loan. Changed nothing')])
+    found = [x for x in loans if q and q in x['title'].lower()] or ([] if q else loans)
+    if len(found) != 1:
+        titles = '\n'.join(f"{x['title']}, due {x['due_short']}" for x in loans)
+        return Outcome(f'Which book do you want to renew? Write "renew" and the title.\n{titles}', steps + [step('Request', 'Asked which book. Changed nothing')])
+    x = found[0]
+    if x['refusal']:
+        audit(con, user, 'loan.refused', f"loan {x['id']}", f"{x['title']}: {x['refusal']}")
+        return Outcome(f"I cannot renew {x['title']}. {x['refusal']} It stays due on {x['due_short']}.", steps + [step('Request', 'Refused by the renewal rules. Changed nothing'), step('Audit', 'Logged the refused call')])
+    return Outcome(f"I will renew {x['title']}, now due on {x['due_short']}, for {library.LOAN_DAYS} more days. Reply yes to confirm.",
+                   steps + [step('Request', 'Held the renewal until you say yes')], pending={'tool': 'propose_renew_loan', 'args': {'loan_id': x['id']}})
+
+
+def apply_renew(con, user, args):
+    with tx(con):
+        done, message = library.renew(con, user, args['loan_id'])
+    return Outcome(f'Renewed. {message}' if done else f'I did not renew it. {message}',
+                   [step('Request', 'Wrote the new due date in one transaction' if done else 'Refused by the renewal rules. Wrote nothing'), step('Audit', 'Logged the call with your student ID')])
+
+
 # ------------------------------------------------------------------ registry
 def obj(props: dict, required: list[str] | None = None) -> dict:
     return {'type': 'object', 'properties': props, 'required': required or [], 'additionalProperties': False}
@@ -426,6 +506,13 @@ TOOLS: dict[str, ToolSpec] = {t.name: t for t in [
              obj({'document': {'type': 'string', 'enum': ['transcript', 'certificate', 'payment_letter', 'id_card']}, 'copies': {'type': 'integer', 'description': '1 to 5'}}, ['document']),
              run_propose_request, apply_request),
     ToolSpec('my_requests', 'Records', ('student',), False, 'the own requests', 'List the open document requests of the signed-in student and their state.', obj({}), run_my_requests),
+    ToolSpec('my_timetable', 'Records', ('student',), False, 'the own timetable', 'Show the class timetable and the next class of the signed-in student.', obj({}), run_my_timetable),
+    ToolSpec('my_grades', 'Records', ('student',), False, 'the own grades', 'Show the grade point average, credits and latest grades of the signed-in student.', obj({}), run_my_grades),
+    ToolSpec('my_loans', 'Records', ('student',), False, 'the own library loans', 'List the library books that the signed-in student has on loan and their due dates.', obj({}), run_my_loans),
+    ToolSpec('search_library', 'Records', ('student',), False, 'a catalogue search', 'Search the library catalogue for books. Pass only the title, author or subject in query.',
+             obj({'query': {'type': 'string'}}, ['query']), run_search_library),
+    ToolSpec('propose_renew_loan', 'Request', ('student',), True, 'a loan renewal', 'Propose to renew a library loan of the student. It is only renewed after the student says yes.',
+             obj({'title': {'type': 'string', 'description': 'Book title or part of it, empty if the student named none'}}), run_propose_renew, apply_renew),
     ToolSpec('list_unpaid_students', 'Records', ('staff',), False, 'the list of unpaid fees', 'List the students who have an open fee charge.', obj({}), run_list_unpaid),
     ToolSpec('propose_record_payment', 'Request', ('staff',), True, 'a payment record',
              'Propose to record a payment for one student after staff checked the slip. It is only written after the staff member says yes.',

@@ -58,6 +58,42 @@ export interface Dashboard {
   bookings: Booking[]
 }
 
+export interface ClassItem {
+  weekday: number
+  day: string
+  start: string
+  end: string
+  code: string
+  title: string
+  room: string
+  teacher: string
+}
+
+export interface Studies {
+  semester: string
+  today: number
+  timetable: ClassItem[]
+  next: (ClassItem & { when: string }) | null
+  gpa: number | null
+  credits: number
+  required: number
+  semesters: { name: string; gpa: number; courses: { code: string; title: string; grade: string; credits: number }[] }[]
+}
+
+export interface Loan {
+  id: number
+  title: string
+  author: string
+  due: string
+  renewals_left: number
+  refusal: string | null
+}
+
+export interface Library {
+  loans: Loan[]
+  books: { id: number; title: string; author: string; available: number; copies: number }[]
+}
+
 export interface Fees {
   balance: number
   slip_under_review: boolean

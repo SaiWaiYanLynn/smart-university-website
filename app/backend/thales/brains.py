@@ -107,7 +107,7 @@ def is_rule_question(text: str) -> bool:
     """A question about how something works, and not an order to do it."""
     t = text.lower().strip()
     asks = t.endswith('?') or re.match(r'(how|what|when|where|which|can|could|is|are|do|does|may|if)\b', t) or re.search(r'\b(rule|policy|handbook)\b', t)
-    own_record = re.search(r'\b(owe|balance|my (tuition|fees?)|(show|list|what are) my (bookings?|requests?)|status of my|where is my)\b', t)
+    own_record = re.search(r'\b(owe|balance|gpa|do i have|my (tuition|fees?|grades?|timetable|schedule|classes|next class|loans?|books?)|(show|list|what are) my (bookings?|requests?)|status of my|where is my)\b', t)
     wants_room_now = parse_when(t)[0] or parse_people(t)
     return bool(asks and not own_record and not wants_room_now)
 
@@ -143,6 +143,9 @@ class ScriptedBrain:
             return Reply('That room is not in the list. Reply with the name of a room from the list.', ldata)
         if is_rule_question(text) and handbook.search(text):
             return ToolCall('search_handbook', {'query': text})
+        studies = self.studies(text)
+        if studies:
+            return studies
         if re.search(r'\b(my requests?|my documents?|where is my|status of my)\b', t):
             return ToolCall('my_requests', {})
         document, copies = find_document(text)
@@ -169,7 +172,25 @@ class ScriptedBrain:
             return Reply('I need the number of people as a number from 1 to 12, for example 4.', ldata)
         if is_rule_question(text):
             return ToolCall('search_handbook', {'query': text})  # it says openly that it found no rule
-        return Reply('I can help with study rooms, documents, your fee balance and the rules in the Student Handbook. What do you need?')
+        return Reply('I can help with study rooms, documents, fees, your timetable and grades, library books and the rules in the Student Handbook. What do you need?')
+
+    def studies(self, text: str):
+        """Timetable, grades and library. Returns None for any other message."""
+        t = text.lower()
+        if 'room' not in t:
+            m = re.search(r'\bbooks? (?:about|on|by|called)\s+(.+)', t) or re.search(r'\b(?:search|find)\b.*\blibrary\b(?: for)?\s+(.+)', t)
+            if m:
+                return ToolCall('search_library', {'query': m.group(1).strip(' ?.!')})
+        if re.search(r'\brenew\b', t) and 'visa' not in t:
+            title = re.sub(r'\b(please|can|could|you|i|want|to|renew|my|the|a|library|book|books|loan|loans|for|me)\b|[?.!,]', ' ', t)
+            return ToolCall('propose_renew_loan', {'title': ' '.join(title.split())})
+        if re.search(r'\b(my (library )?(loans?|books?)|borrowed|books? do i have|library loans?)\b', t):
+            return ToolCall('my_loans', {})
+        if re.search(r'\b(timetable|schedule|next class|my classes|class(es)? (do i have|today|tomorrow))\b', t):
+            return ToolCall('my_timetable', {})
+        if re.search(r'\b(gpa|grades?|credits?|grade point)\b', t):
+            return ToolCall('my_grades', {})
+        return None
 
     def staff(self, ctx: Context):
         t = ctx.text.lower()

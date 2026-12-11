@@ -6,7 +6,7 @@ import { Banner, Button, DemoLabel } from '../components/ui'
 import { api, ApiError, dropSession, tokenStore } from '../lib/api'
 import type { ChatMessage, Thread } from '../lib/types'
 
-const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'What documents do I need for my visa renewal?', 'I need 2 copies of my transcript']
+const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'What documents do I need for my visa renewal?', 'I need 2 copies of my transcript', 'What class do I have next?']
 
 async function upload(file: File): Promise<number> {
   const form = new FormData()

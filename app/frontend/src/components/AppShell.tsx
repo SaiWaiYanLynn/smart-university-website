@@ -32,6 +32,8 @@ export function ThemeButton() {
 
 const LINKS = [
   { to: '/dashboard', label: 'Dashboard' },
+  { to: '/studies', label: 'Studies' },
+  { to: '/library', label: 'Library' },
   { to: '/fees', label: 'Fees' },
   { to: '/requests', label: 'My requests' },
   { to: '/bookings', label: 'My bookings' },
@@ -39,7 +41,7 @@ const LINKS = [
 ]
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  clsx('rounded-md px-3 py-2 text-label-14 transition-colors', isActive ? 'bg-primary-subtle text-primary-subtle-foreground' : 'text-foreground hover:bg-surface-muted')
+  clsx('whitespace-nowrap rounded-md px-2.5 py-2 text-label-14 transition-colors', isActive ? 'bg-primary-subtle text-primary-subtle-foreground' : 'text-foreground hover:bg-surface-muted')
 
 export function StudentShell() {
   const { user, signOut } = useAuth()
@@ -53,7 +55,7 @@ export function StudentShell() {
       <header className="sticky top-0 z-40 border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 md:px-6">
           <Link to="/dashboard"><Logo /></Link>
-          <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
+          <nav aria-label="Main" className="hidden items-center xl:flex">
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={linkClass}>{l.label}</NavLink>)}
           </nav>
           <div className="ml-auto flex items-center gap-1 md:gap-2">
@@ -66,16 +68,16 @@ export function StudentShell() {
             </Link>
             <span className="hidden items-center gap-2 md:flex">
               <span aria-hidden className="grid size-8 place-items-center rounded-full bg-primary-subtle text-label-12 text-primary-subtle-foreground">{user?.initials}</span>
-              <span className="text-label-14 text-foreground">{user?.name}</span>
+              <span className="text-label-14 text-foreground xl:hidden 2xl:inline">{user?.name}</span>
             </span>
             <button type="button" className={clsx(buttonClass('ghost', 'sm'), 'max-md:hidden')} onClick={async () => { await signOut(); navigate('/login') }}>Log out</button>
-            <button type="button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center rounded-md hover:bg-surface-muted lg:hidden">
+            <button type="button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center rounded-md hover:bg-surface-muted xl:hidden">
               {open ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
           </div>
         </div>
         {open && (
-          <nav aria-label="Menu" className="border-t border-border bg-surface px-4 py-3 lg:hidden">
+          <nav aria-label="Menu" className="border-t border-border bg-surface px-4 py-3 xl:hidden">
             <div className="flex flex-col gap-1">
               {[...LINKS, { to: '/assistant', label: 'Ask assistant' }, { to: '/notifications', label: 'Notifications' }].map((l) => (
                 <NavLink key={l.to} to={l.to} className={linkClass} onClick={() => setOpen(false)}>{l.label}</NavLink>

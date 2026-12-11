@@ -35,6 +35,8 @@ The code decides every write. The model proposes a change, and the change runs o
 
 The assistant also answers rule questions from the Student Handbook (`backend/thales/handbook.py`) and names the section. It also submits document requests, and staff move each request through its states from the queue.
 
+The portal also shows the timetable and grades (`academics.py`) and library loans with renewal and a catalogue search (`library.py`). The student can ask the assistant the same things, and a renewal in the chat asks for a yes.
+
 ## The three journeys
 
 | Journey | Steps |

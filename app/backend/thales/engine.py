@@ -20,6 +20,7 @@ POLITE = {'please', 'go', 'do', 'it', 'that', 'this', 'the', 'thanks', 'thank', 
 ACTION = {'propose_booking': ({'book'}, {'room', 'booking'}),
           'propose_cancel_booking': ({'cancel'}, {'room', 'booking'}),
           'propose_record_payment': ({'record', 'update'}, {'payment', 'database'}),
+          'propose_renew_loan': ({'renew'}, {'book', 'loan'}),
           'propose_send_reminders': ({'send'}, {'them', 'reminder', 'reminders'}),
           'propose_request': ({'request', 'submit', 'order', 'send'}, {'document', 'transcript', 'certificate', 'letter', 'card'})}
 NO = re.compile(r"^\s*(no|nope|n|cancel|stop|don'?t|do not|not now|never mind|no,? (thanks|thank you|don'?t))\s*[.!]*\s*$", re.I)

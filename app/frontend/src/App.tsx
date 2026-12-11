@@ -10,12 +10,14 @@ import Dashboard from './pages/Dashboard'
 import Fees from './pages/Fees'
 import Handbook from './pages/Handbook'
 import Home from './pages/Home'
+import Library from './pages/Library'
 import Login, { homeFor } from './pages/Login'
 import NotFound from './pages/NotFound'
 import Notifications from './pages/Notifications'
 import RequestDetail from './pages/RequestDetail'
 import Requests from './pages/Requests'
 import StaffRequest from './pages/StaffRequest'
+import Studies from './pages/Studies'
 import { AuditLog, ConversationDetail, Conversations, Queue, StaffAssistant } from './pages/StaffPages'
 
 function Protected({ role, children }: { role: Role; children: React.ReactNode }) {
@@ -41,6 +43,8 @@ export default function App() {
       <Route element={<Protected role="student"><StudentShell /></Protected>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/assistant" element={<Assistant />} />
+        <Route path="/studies" element={<Studies />} />
+        <Route path="/library" element={<Library />} />
         <Route path="/fees" element={<Fees />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/requests/:id" element={<RequestDetail />} />

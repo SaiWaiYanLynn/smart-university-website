@@ -28,12 +28,12 @@ export default function Dashboard() {
       <p className="mt-1 text-body-16 text-muted-foreground">{d.today}. Here is what is happening with your studies.</p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
-        <StatCard tone="primary" label="Outstanding balance" value={thb(d.balance.amount)} note={d.balance.note} />
-        <StatCard label="Open requests" value={String(d.open_requests.count)} note={d.open_requests.note} />
-        <StatCard label="Next booking" value={d.next_booking.title} note={d.next_booking.note} />
-        <StatCard label="Next class" value={d.next_class.title} note={d.next_class.note} />
-        <StatCard label="Grade point average" value={d.gpa.title} note={d.gpa.note} />
-        <StatCard label="Library loans" value={d.loans.title} note={d.loans.note} />
+        <StatCard tone="primary" to="/fees" label="Outstanding balance" value={thb(d.balance.amount)} note={d.balance.note} />
+        <StatCard to="/requests" label="Open requests" value={String(d.open_requests.count)} note={d.open_requests.note} />
+        <StatCard to="/bookings" label="Next booking" value={d.next_booking.title} note={d.next_booking.note} />
+        <StatCard to="/studies" label="Next class" value={d.next_class.title} note={d.next_class.note} />
+        <StatCard to="/studies?tab=grades" label="Grade point average" value={d.gpa.title} note={d.gpa.note} />
+        <StatCard to="/library" label="Library loans" value={d.loans.title} note={d.loans.note} />
       </div>
 
       <Card className="mt-8">

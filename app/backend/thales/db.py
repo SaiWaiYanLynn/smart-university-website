@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS requests (
 CREATE TABLE IF NOT EXISTS request_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL REFERENCES requests(id), status TEXT NOT NULL, at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, subject TEXT NOT NULL, copies INTEGER NOT NULL, waiting INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS loans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id), book_id INTEGER NOT NULL REFERENCES books(id),
+  due_date TEXT NOT NULL, renewals INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id),
   title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0
@@ -127,7 +132,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     """Resets all data to the sample data."""
     start = start or datetime.fromisoformat(settings.demo_start)
     day0 = start.replace(hour=0, minute=0, second=0, microsecond=0)
-    for t in ('pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
+    for t in ('loans', 'books', 'pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
               'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
@@ -162,6 +167,10 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     for desc, due, paid_at in (('Tuition, Semester 1/2025', '2025-06-27', '2025-06-20T10:15:00'), ('Tuition, Semester 2/2025', '2025-11-27', '2025-11-18T09:40:00')):
         cur = con.execute("INSERT INTO charges (user_id, description, amount, due_date, status) VALUES (?,?,?,?, 'paid')", ('u_wyl', desc, 12500, due))
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, 12500, 'u_sk', paid_at))
+    from .library import BOOKS, LOANS  # imported here, because library imports this module
+    con.executemany('INSERT INTO books VALUES (?,?,?,?,?,?)', BOOKS)
+    for uid, book, days, renewals in LOANS:
+        con.execute('INSERT INTO loans (user_id, book_id, due_date, renewals) VALUES (?,?,?,?)', (uid, book, (day0 + timedelta(days=days)).strftime('%Y-%m-%d'), renewals))
     notes = [('Your request is under review', 'REQ-2026-0481 is under review at the Registrar.', start, 0),
              ('Request submitted', 'REQ-2026-0481, official transcript, 2 copies.', day0 - timedelta(days=1) + timedelta(hours=14, minutes=31), 1)]
     for title, body, at, read in notes:
@@ -190,7 +199,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 6  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 7  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
 
 
 def init(reset: bool = False) -> None:

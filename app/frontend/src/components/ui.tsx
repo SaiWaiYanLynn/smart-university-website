@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '../lib/api'
 
 /* ---------- Button ---------- */
@@ -28,14 +29,16 @@ export function Card({ className, children }: { className?: string; children: Re
   return <section className={clsx('rounded-lg border border-border bg-surface shadow-sm', className)}>{children}</section>
 }
 
-export function StatCard({ label, value, note, tone = 'plain' }: { label: string; value: string; note: string; tone?: 'plain' | 'primary' }) {
-  return (
-    <div className={clsx('rounded-lg border p-6', tone === 'primary' ? 'border-border bg-primary-subtle' : 'border-border bg-surface')}>
+export function StatCard({ label, value, note, tone = 'plain', to }: { label: string; value: string; note: string; tone?: 'plain' | 'primary'; to?: string }) {
+  const box = clsx('block rounded-lg border p-6', tone === 'primary' ? 'border-border bg-primary-subtle' : 'border-border bg-surface')
+  const content = (
+    <>
       <p className="text-body-12 text-muted-foreground">{label}</p>
       <p className="mt-1 text-heading-32 text-foreground">{value}</p>
       <p className="mt-1 text-body-14 text-muted-foreground">{note}</p>
-    </div>
+    </>
   )
+  return to ? <Link to={to} className={clsx(box, 'transition-colors hover:border-primary')}>{content}</Link> : <div className={box}>{content}</div>
 }
 
 export type Tone = 'success' | 'warning' | 'info' | 'neutral' | 'destructive'
