@@ -148,7 +148,7 @@ def test_s1_payment_slip_from_student_to_the_record(client):
     assert fees['balance'] == 0 and fees['slip_under_review'] is False
     assert client.get('/api/dashboard', headers=wyl).json()['balance']['note'].startswith('Paid')
     log = client.get('/api/staff/audit', headers=staff).json()['items']
-    assert any(i['action'] == 'payment.record' and i['actor'] == 'Siriporn K.' for i in log)
+    assert any(i['action'] == 'payment.record' and i['actor'] == 'Siriporn K.' and '67111411' in i['detail'] for i in log)
 
 
 def test_s1_a_second_payment_record_is_refused(client):
@@ -174,20 +174,20 @@ def test_students_cannot_use_staff_pages(client):
 def test_t2_fee_reminder_after_a_yes(client):
     staff, wyl, john = sign_in(client, 'siriporn.k'), sign_in(client), sign_in(client, '67111422')
     a = last_assistant(say(client, staff, 'How many students have not paid the tuition fee yet?'))
-    assert a['body'].startswith('2 students have not paid the Semester 1/2026 tuition') and a['body'].endswith('Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB')
+    assert a['body'].startswith('4 students have not paid the Semester 1/2026 tuition') and 'Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB\nNattapong Saelim' in a['body']
     a = last_assistant(say(client, staff, 'Send them a reminder.'))
     assert a['pending'] and a['body'].startswith('Draft for Wai Yan Lynn: "Hello Wai Yan Lynn. Your tuition fee of 12,500 THB is due on 18 December.')
-    assert 'Reply yes to send it to both students.' in a['body']
+    assert 'Reply yes to send to all 4 students.' in a['body']
     assert client.get('/api/notifications', headers=john).json()['unread'] == 0
     a = last_assistant(say(client, staff, 'Yes, send it.'))
-    assert a['body'].startswith('Sent. 2 messages went out')
+    assert a['body'].startswith('Sent. 4 messages went out')
     for h in (wyl, john):
         n = client.get('/api/notifications', headers=h).json()['items'][0]
         assert n['title'] == 'Tuition fee reminder' and '18 December' in n['body']
         chat = client.get('/api/assistant', headers=h).json()['messages'][-1]
         assert chat['kind'] == 'reminder' and chat['sender'] == 'assistant'
     log = client.get('/api/staff/audit', headers=staff).json()['items']
-    assert sum(1 for i in log if i['action'] == 'reminder.send') == 2
+    assert sum(1 for i in log if i['action'] == 'reminder.send') == 4
 
 
 def test_t2_a_student_who_paid_in_the_meantime_is_skipped(client):
@@ -195,7 +195,7 @@ def test_t2_a_student_who_paid_in_the_meantime_is_skipped(client):
     say(client, staff, 'send them a reminder')
     from thales.db import connect
     con = connect()
-    con.execute("UPDATE charges SET status = 'paid' WHERE user_id = 'u_john'")
+    con.execute("UPDATE charges SET status = 'paid' WHERE user_id != 'u_wyl'")
     con.close()
     a = last_assistant(say(client, staff, 'yes'))
     assert a['body'].startswith('Sent. 1 message went out: Wai Yan Lynn.')
@@ -361,3 +361,32 @@ def test_a_stale_state_change_is_refused(client):
     staff = sign_in(client, 'siriporn.k')
     r = client.post('/api/staff/requests/REQ-2026-0481/advance', headers=staff, json={'expected': 'submitted'})
     assert r.status_code == 409
+
+
+# ------------------------------------------------------------------ the button beside the slip
+def test_staff_record_a_payment_beside_the_slip(client):
+    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    say(client, wyl, 'slip', upload_slip(client, wyl))
+    cid = client.get('/api/staff/conversations', headers=staff).json()['items'][0]['id']
+    charge = client.get(f'/api/staff/conversations/{cid}', headers=staff).json()['fees']['open']
+    assert charge['amount'] == 12500 and charge['due'] == '18 December'
+    url, body = f'/api/staff/conversations/{cid}/payment', {'charge_id': charge['charge_id']}
+    assert client.post(url, headers=staff, json=body).status_code == 409  # not taken over yet
+    client.post(f'/api/staff/conversations/{cid}/take', headers=staff)
+    assert client.post(url, headers=wyl, json=body).status_code == 403
+    assert client.post(url, headers=staff, json={'charge_id': charge['charge_id'] + 1}).status_code == 404  # another student's charge
+    r = client.post(url, headers=staff, json=body)
+    assert r.status_code == 200 and r.json()['fees']['open'] is None and r.json()['fees']['last_paid']['on'] == '15 December'
+    assert client.post(url, headers=staff, json=body).status_code == 409  # never twice
+    assert client.get('/api/fees', headers=wyl).json()['balance'] == 0
+    assert client.get('/api/notifications', headers=wyl).json()['items'][0]['title'] == 'Payment recorded'
+
+
+def test_the_sample_data_has_a_working_day_for_staff(client):
+    staff = sign_in(client, 'siriporn.k')
+    queue = client.get('/api/staff/queue', headers=staff).json()['items']
+    assert len(queue) == 6 and len({i['title'].rsplit(': ', 1)[1] for i in queue}) == 5
+    from thales.db import db
+    with db() as con:
+        assert con.execute("SELECT COUNT(*) FROM users WHERE role = 'student'").fetchone()[0] == 10
+        assert con.execute('SELECT COUNT(*) FROM bookings').fetchone()[0] == 6

@@ -269,7 +269,7 @@ def apply_record_payment(con, user, args):
             shown = con.execute('SELECT recorded_at FROM payments WHERE charge_id = ?', (ch['id'],)).fetchone()
             audit(con, user, 'payment.refused', f"charge {ch['id']}", 'A payment record already exists')
             return Outcome(f"A payment record already exists for this charge{(' (' + day_label(parse(shown['recorded_at'])) + ')') if shown else ''}. I did not write a second one.",
-                           [step('Request', 'Refused a second payment record'), step('Audit', 'Logged the refused call')])
+                           [step('Request', 'Refused a second payment record'), step('Audit', 'Logged the refused call')], {'refused': True})
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (ch['id'], ch['amount'], user['id'], iso(now())))
         con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (ch['id'],))
         audit(con, user, 'payment.record', f"charge {ch['id']}", f"{ch['name']} {ch['student_no']} {ch['amount']} THB")

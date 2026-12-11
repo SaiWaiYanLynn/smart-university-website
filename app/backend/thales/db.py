@@ -66,6 +66,13 @@ CREATE TABLE IF NOT EXISTS audit (
 USERS = [
     ('u_wyl', 'Wai Yan Lynn', 'student', 'wai.yan.lynn@thales.example', 'thales', '67111411', '67111411', 'ICT', 3, None, 'WL'),
     ('u_john', 'John', 'student', 'john@thales.example', 'thales', '67111422', '67111422', 'ICT', 3, None, 'JO'),
+    # Other students, all invented, so that the staff pages show a real working day.
+    *[(uid, name, 'student', name.lower().replace(' ', '.') + '@thales.example', 'thales', no, no, program, year, None, ''.join(w[0] for w in name.split()))
+      for uid, name, no, program, year in (
+          ('u_nat', 'Nattapong Saelim', '67111430', 'ICT', 3), ('u_kan', 'Kanya Phromma', '67111447', 'Business', 3),
+          ('u_li', 'Li Wei', '67111465', 'Business', 3), ('u_sof', 'Sofia Cruz', '67111488', 'Tourism', 3),
+          ('u_min', 'Min Thu', '66111209', 'ICT', 4), ('u_rah', 'Rahul Verma', '66111233', 'Engineering', 4),
+          ('u_aye', 'Aye Chan', '68111502', 'ICT', 2), ('u_pim', 'Pimchanok Rattana', '68111517', 'Nursing', 2))],
     ('u_sk', 'Siriporn K.', 'staff', 'siriporn.k@thales.example', 'thales', 'siriporn.k', None, None, None, 'Student Services', 'SK'),
 ]
 ROOMS = [
@@ -77,6 +84,10 @@ ROOMS = [
 # Start hours of the two-hour slots of each room.
 SLOT_HOURS = {'B2': (9, 11, 13, 15), 'B4': (10, 12, 14, 16), 'C1': (9, 11, 13, 15), 'C2': (10, 12, 14, 16)}
 SLOT_DAYS = 21  # rooms have slots on the weekdays of the three weeks from the demo date
+TUITION = 12500
+UNPAID = ('u_wyl', 'u_john', 'u_nat', 'u_aye')  # the other students paid the current semester
+# Bookings of other students: (user, room, days after the demo date, start hour, people). Thursday stays free for the booking journey.
+OTHER_BOOKINGS = (('u_nat', 'B4', 0, 14, 5), ('u_kan', 'C1', 1, 9, 6), ('u_min', 'B2', 1, 13, 4), ('u_sof', 'C2', 3, 14, 3), ('u_li', 'B4', 6, 10, 7))
 
 
 def connect() -> sqlite3.Connection:
@@ -131,9 +142,23 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     row = con.execute("SELECT id FROM slots WHERE room_id='C2' AND start_at=?", (iso(day0 + timedelta(days=6, hours=10)),)).fetchone()
     con.execute("UPDATE slots SET status='booked' WHERE id=?", (row['id'],))
     con.execute("INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)", (row['id'], 'u_wyl', 3, iso(start - timedelta(days=2))))
-    for uid in ('u_wyl', 'u_john'):
-        con.execute("INSERT INTO charges (user_id, description, amount, due_date) VALUES (?,?,?,?)",
-                    (uid, 'Tuition, Semester 1/2026', 12500, '2026-12-18'))
+    for uid, room, days, hour, people in OTHER_BOOKINGS:
+        slot = con.execute('SELECT id FROM slots WHERE room_id=? AND start_at=?', (room, iso(day0 + timedelta(days=days, hours=hour)))).fetchone()
+        if slot:  # a demo date on another weekday can push a booking onto a weekend, which has no slot
+            con.execute("UPDATE slots SET status='booked' WHERE id=?", (slot['id'],))
+            con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)', (slot['id'], uid, people, iso(start - timedelta(days=1))))
+    students = [u for u in USERS if u[2] == 'student']
+    paid_days = iter((13, 11, 8, 6, 5, 1))  # days before today on which Student Services recorded each payment
+    for u in students:
+        uid, name, no = u[0], u[1], u[6]
+        cur = con.execute('INSERT INTO charges (user_id, description, amount, due_date) VALUES (?,?,?,?)', (uid, 'Tuition, Semester 1/2026', TUITION, '2026-12-18'))
+        if uid in UNPAID:
+            continue
+        at = iso(day0 - timedelta(days=next(paid_days)) + timedelta(hours=10, minutes=20))
+        con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (cur.lastrowid,))
+        con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, TUITION, 'u_sk', at))
+        con.execute('INSERT INTO audit (at, actor_id, actor_name, action, target, detail) VALUES (?,?,?,?,?,?)',
+                    (at, 'u_sk', 'Siriporn K.', 'payment.record', f'charge {cur.lastrowid}', f'{name} {no} {TUITION} THB'))
     for desc, due, paid_at in (('Tuition, Semester 1/2025', '2025-06-27', '2025-06-20T10:15:00'), ('Tuition, Semester 2/2025', '2025-11-27', '2025-11-18T09:40:00')):
         cur = con.execute("INSERT INTO charges (user_id, description, amount, due_date, status) VALUES (?,?,?,?, 'paid')", ('u_wyl', desc, 12500, due))
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, 12500, 'u_sk', paid_at))
@@ -141,23 +166,31 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
              ('Request submitted', 'REQ-2026-0481, official transcript, 2 copies.', day0 - timedelta(days=1) + timedelta(hours=14, minutes=31), 1)]
     for title, body, at, read in notes:
         con.execute('INSERT INTO notifications (user_id, title, body, created_at, read) VALUES (?,?,?,?,?)', ('u_wyl', title, body, iso(at), read))
-    # Each request: id, type, copies, delivery, fee, channel, and the states it reached as (state, days before today, hour, minute).
+    # Each request: id, student, type, copies, delivery, fee, channel, and the states it reached as (state, days before today, hour, minute).
     desk = 'Collect at the Registrar'
-    reqs = [('REQ-2026-0481', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',
+    reqs = [('REQ-2026-0481', 'u_wyl', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',
              [('submitted', 1, 14, 31), ('under_review', 0, 8, 45)]),
-            ('REQ-2026-0455', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
+            ('REQ-2026-0455', 'u_wyl', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
              [('submitted', 11, 10, 5), ('under_review', 8, 9, 20), ('ready', 6, 15, 40)]),
-            ('REQ-2026-0398', 'Tuition payment letter', 1, desk, 'No fee', 'Student portal',
+            ('REQ-2026-0398', 'u_wyl', 'Tuition payment letter', 1, desk, 'No fee', 'Student portal',
              [('submitted', 22, 11, 12), ('under_review', 21, 9, 0), ('ready', 20, 13, 30), ('collected', 19, 10, 15)]),
-            ('REQ-2026-0352', 'Student ID card replacement', 1, desk, '100 THB, paid', 'Student portal',
-             [('submitted', 36, 13, 45), ('under_review', 35, 9, 10), ('ready', 33, 14, 0), ('collected', 32, 11, 25)])]
-    for rid, kind, copies, delivery, fee, channel, events in reqs:
+            ('REQ-2026-0352', 'u_wyl', 'Student ID card replacement', 1, desk, '100 THB, paid', 'Student portal',
+             [('submitted', 36, 13, 45), ('under_review', 35, 9, 10), ('ready', 33, 14, 0), ('collected', 32, 11, 25)]),
+            ('REQ-2026-0480', 'u_kan', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal', [('submitted', 1, 11, 20)]),
+            ('REQ-2026-0478', 'u_min', 'Official transcript, 3 copies', 3, desk, '300 THB, payable on collection', 'Web assistant',
+             [('submitted', 4, 15, 5), ('under_review', 1, 9, 30)]),
+            ('REQ-2026-0471', 'u_li', 'Student ID card replacement', 1, desk, '100 THB, payable on collection', 'Student portal',
+             [('submitted', 5, 10, 40), ('under_review', 4, 9, 15), ('ready', 1, 16, 0)]),
+            ('REQ-2026-0466', 'u_rah', 'Tuition payment letter', 1, desk, 'No fee', 'Web assistant', [('submitted', 7, 13, 10), ('under_review', 6, 10, 0)]),
+            ('REQ-2026-0440', 'u_sof', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
+             [('submitted', 14, 9, 50), ('under_review', 13, 9, 0), ('ready', 11, 11, 30), ('collected', 8, 14, 20)])]
+    for rid, uid, kind, copies, delivery, fee, channel, events in reqs:
         times = [(state, iso(day0 - timedelta(days=d) + timedelta(hours=h, minutes=m))) for state, d, h, m in events]
-        con.execute('INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?)', (rid, 'u_wyl', kind, times[0][1], times[-1][0], copies, delivery, fee, channel))
+        con.execute('INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?)', (rid, uid, kind, times[0][1], times[-1][0], copies, delivery, fee, channel))
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 5  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 6  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
 
 
 def init(reset: bool = False) -> None:

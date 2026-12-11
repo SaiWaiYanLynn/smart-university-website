@@ -19,7 +19,7 @@ app/dev.sh
 ```
 
 Demo accounts (the password is `thales`): student Wai Yan Lynn `67111411`, student John `67111422`, staff Siriporn K. `siriporn.k`.
-The login page has a button for each account. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
+The login page has a button for each account. The sample data holds ten students, all with the same password, and eight of them are invented only for the staff pages. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
 
 ## The assistant
 
@@ -40,8 +40,8 @@ The assistant also answers rule questions from the Student Handbook (`backend/th
 | Journey | Steps |
 |---|---|
 | S4 book a study room | Sign in as Wai Yan Lynn, open Ask assistant, write "I need a study room for my group on Thursday afternoon", answer "6 people", pick a room, write yes. Open My bookings. Cancel the booking. |
-| S1 payment slip | As Wai Yan Lynn, attach the sample payment slip in the chat and send it. As Siriporn K., open Conversations, take over, reply, release. Open Ask the assistant and write "Wai Yan Lynn, ID 67111411, paid this semester's fee. Update the database.", then yes. Wai Yan Lynn sees Paid on Fees. |
-| T2 fee reminder | As Siriporn K., ask "How many students have not paid the tuition fee yet?", then "Send them a reminder.", then yes. Wai Yan Lynn and John see the reminder in Notifications and in the chat. |
+| S1 payment slip | As Wai Yan Lynn, attach the sample payment slip in the chat and send it. As Siriporn K., open Conversations, take over and reply. Click Record payment beside the slip and confirm, or release the chat and write "Wai Yan Lynn, ID 67111411, paid this semester's fee. Update the database." in Ask the assistant, then yes. Wai Yan Lynn sees Paid on Fees. |
+| T2 fee reminder | As Siriporn K., ask "How many students have not paid the tuition fee yet?", then "Send them a reminder.", then yes. The four students who did not pay see the reminder in Notifications and in the chat, for example Wai Yan Lynn and John. |
 
 ## Tests
 

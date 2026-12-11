@@ -131,6 +131,7 @@ export interface StaffConversation {
   reason: string | null
   handed_at: string | null
   messages: ChatMessage[]
+  fees: { open: { charge_id: number; description: string; amount: number; due: string } | null; last_paid: { amount: number; on: string } | null }
 }
 
 export interface QueueItem {

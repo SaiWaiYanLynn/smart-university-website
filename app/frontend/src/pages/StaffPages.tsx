@@ -3,9 +3,10 @@ import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, buttonClass, Card, DemoLabel, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
+import { Banner, Button, buttonClass, Card, DemoLabel, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { thb } from '../lib/format'
 import type { AuditItem, QueueItem, StaffConversation, StaffConversationRow, Thread } from '../lib/types'
 
 /* ---------- Queue ---------- */
@@ -61,6 +62,41 @@ export function Conversations() {
   )
 }
 
+/* The open charge of the student, beside the slip. A person checks the slip, then records the payment. */
+function FeeCard({ id, c, mine, onDone }: { id: string; c: StaffConversation; mine: boolean; onDone: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const record = useMutation({
+    mutationFn: (charge_id: number) => api(`/staff/conversations/${id}/payment`, { method: 'POST', body: { charge_id } }),
+    onSettled: async () => { setOpen(false); await onDone() },
+  })
+  const { open: charge, last_paid } = c.fees
+  return (
+    <Card className="p-4">
+      <h2 className="text-label-14 text-foreground">Fees</h2>
+      {charge ? (
+        <>
+          <p className="mt-2 text-heading-24 text-foreground">{thb(charge.amount)}</p>
+          <p className="text-body-12 text-muted-foreground">{charge.description}. Due {charge.due}.</p>
+          <Button className="mt-3 w-full" disabled={!mine} onClick={() => { record.reset(); setOpen(true) }}>Record payment</Button>
+          {!mine && <p className="mt-2 text-body-12 text-muted-foreground">Take over the chat first.</p>}
+        </>
+      ) : (
+        <p className="mt-2 text-body-14 text-muted-foreground">No open charge.{last_paid ? ` Last payment: ${thb(last_paid.amount)} on ${last_paid.on}.` : ''}</p>
+      )}
+      {record.isError && <Banner tone="error" title="Nothing was changed" className="mt-3"><p>{record.error instanceof ApiError ? record.error.message : 'Try again.'}</p></Banner>}
+      {charge && (
+        <Dialog open={open} title="Record this payment?" onClose={() => setOpen(false)}
+          actions={<>
+            <Button variant="outline" data-autofocus onClick={() => setOpen(false)}>Not now</Button>
+            <Button disabled={record.isPending} onClick={() => record.mutate(charge.charge_id)}>Confirm</Button>
+          </>}>
+          <p>{thb(charge.amount)} for {c.student.name}, {c.student.student_no}. Do this only after you checked the slip. The student gets a notification, and the audit log records your name.</p>
+        </Dialog>
+      )}
+    </Card>
+  )
+}
+
 export function ConversationDetail() {
   const { id } = useParams()
   const qc = useQueryClient()
@@ -99,11 +135,12 @@ export function ConversationDetail() {
           <Card className="p-4 text-center"><span aria-hidden className="mx-auto grid size-10 place-items-center rounded-full bg-primary-subtle text-label-14 text-primary-subtle-foreground">{c.student.initials}</span>
             <p className="mt-2 text-label-14 text-foreground">{c.student.name}</p><p className="text-body-12 text-muted-foreground">Student ID {c.student.student_no}</p>
             <div className="mt-2 flex justify-center gap-2"><StatusPill tone="neutral">{c.student.program}</StatusPill><StatusPill tone="neutral">Year {c.student.year}</StatusPill></div></Card>
+          <FeeCard id={id!} c={c} mine={mine} onDone={refresh} />
           <Card className="p-4"><h2 className="text-label-14 text-foreground">Handoff</h2>
             <dl className="mt-3 space-y-2 text-body-12">
               {([['Passed at', stamp], ['Channel', c.channel], ['Reason', c.reason ?? '-'], ['Assigned to', c.owner_name ?? 'Nobody yet']] as const).map(([k, v]) => (<div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-label-12 text-foreground">{v}</dd></div>))}
             </dl></Card>
-          <p className="flex gap-2 text-body-12 text-muted-foreground"><Info className="mt-0.5 size-4 shrink-0" aria-hidden />The assistant never reads a payment slip. You check it, and then you ask the assistant to record the payment.</p>
+          <p className="flex gap-2 text-body-12 text-muted-foreground"><Info className="mt-0.5 size-4 shrink-0" aria-hidden />The assistant never reads a payment slip. You check it, and then you record the payment here or ask the assistant.</p>
         </aside>
       </div>
     </div>

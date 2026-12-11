@@ -2,8 +2,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import auth, documents, engine
-from .common import audit, parse
+from . import auth, documents, engine, tools
+from .common import audit, day_label, parse
 from .config import now
 from .db import db, iso, tx
 
@@ -38,6 +38,15 @@ def conversations(user=Depends(staff)):
         return {'items': [row_json(con, c) for c in rows]}
 
 
+def fees_of(con, user_id: str) -> dict:
+    """What staff need beside a slip: the open charge, or else the last payment."""
+    ch = con.execute("SELECT * FROM charges WHERE user_id = ? AND status = 'open' ORDER BY due_date", (user_id,)).fetchone()
+    last = con.execute('SELECT p.amount, p.recorded_at FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.user_id = ? ORDER BY p.recorded_at DESC', (user_id,)).fetchone()
+    return {'open': {'charge_id': ch['id'], 'description': ch['description'], 'amount': ch['amount'],
+                     'due': day_label(parse(ch['due_date'] + 'T00:00:00'))} if ch else None,
+            'last_paid': {'amount': last['amount'], 'on': day_label(parse(last['recorded_at']))} if last else None}
+
+
 def load(con, conv_id: int):
     c = con.execute("SELECT * FROM conversations WHERE id = ? AND kind = 'student_chat'", (conv_id,)).fetchone()
     if c is None:
@@ -55,7 +64,7 @@ def conversation(conv_id: int, user=Depends(staff), after: int = 0):
         owner = con.execute('SELECT name FROM users WHERE id = ?', (c['staff_id'],)).fetchone() if c['staff_id'] else None
         return {'id': c['id'], 'owner': c['owner'], 'owner_name': owner['name'] if owner else None, 'mine': c['staff_id'] == user['id'],
                 'student': dict(st), 'channel': 'Web chat', 'reason': REASONS.get(c['reason'] or '', c['reason']), 'handed_at': c['handed_at'],
-                'messages': engine.thread(con, c['id'], after)}
+                'messages': engine.thread(con, c['id'], after), 'fees': fees_of(con, c['user_id'])}
 
 
 @router.post('/conversations/{conv_id}/take')
@@ -97,6 +106,25 @@ def release(conv_id: int, user=Depends(staff)):
             engine.add_message(con, conv_id, 'system', None, 'Student Services released the conversation. The assistant is back.')
             audit(con, user, 'conversation.release', f'conversation {conv_id}', 'Staff released the chat to the assistant')
     return {'ok': True}
+
+
+class PaymentIn(BaseModel):
+    charge_id: int  # the charge that the staff member saw
+
+
+@router.post('/conversations/{conv_id}/payment')
+def record_payment(conv_id: int, body: PaymentIn, user=Depends(staff)):
+    """The button beside the slip. It writes the same record as the assistant does after a yes."""
+    with db() as con:
+        c = load(con, conv_id)
+        if c['owner'] != 'staff' or c['staff_id'] != user['id']:
+            raise HTTPException(409, 'Take over the conversation before you record a payment.')
+        if con.execute('SELECT 1 FROM charges WHERE id = ? AND user_id = ?', (body.charge_id, c['user_id'])).fetchone() is None:
+            raise HTTPException(404, 'That charge does not belong to this student.')
+        outcome = tools.apply_record_payment(con, user, {'charge_id': body.charge_id})
+        if (outcome.data or {}).get('refused'):
+            raise HTTPException(409, 'A payment record already exists for this charge. Nothing was changed.')
+        return {'fees': fees_of(con, c['user_id'])}
 
 
 @router.get('/queue')
