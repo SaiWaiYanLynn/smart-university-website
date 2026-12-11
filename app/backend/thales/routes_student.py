@@ -2,8 +2,9 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
-from . import academics, auth, documents, handbook, library
+from . import academics, auth, documents, handbook, library, tools
 from .common import audit, day_label, parse, time_range, when_label
 from .config import now
 from .db import db, iso, tx
@@ -14,13 +15,13 @@ student = auth.require_role('student')
 
 def booking_json(r) -> dict:
     s, e = parse(r['start_at']), parse(r['end_at'])
-    return {'id': r['id'], 'room': r['room_name'], 'place': r['place'], 'date': day_label(s), 'weekday': s.strftime('%A'),
+    return {'id': r['id'], 'room': r['room_name'], 'place': r['place'], 'date': day_label(s), 'weekday': s.strftime('%A'), 'year': s.year, 'channel': r['channel'],
             'start': s.strftime('%H:%M'), 'end': e.strftime('%H:%M'), 'time': time_range(s, e), 'people': r['people'],
             'status': r['status'], 'start_at': r['start_at'], 'when': when_label(s),
             'reference': f"BK-2026-{r['id']:04d}", 'access_code': f"{r['room_id']}-{4000 + (r['id'] * 37) % 900}", 'booked_at': r['created_at']}
 
 
-BOOKING_SQL = """SELECT b.id, b.status, b.people, b.created_at, s.start_at, s.end_at, r.id AS room_id, r.name AS room_name, r.place
+BOOKING_SQL = """SELECT b.id, b.status, b.people, b.created_at, b.channel, s.start_at, s.end_at, r.id AS room_id, r.name AS room_name, r.place
                  FROM bookings b JOIN slots s ON s.id = b.slot_id JOIN rooms r ON r.id = s.room_id
                  WHERE b.user_id = ? ORDER BY s.start_at"""
 
@@ -94,6 +95,55 @@ def own_booking(con, booking_id: int, user):
     if r is None:
         raise HTTPException(404, 'This booking does not exist, or it is not yours.')
     return r
+
+
+@router.get('/rooms')
+def rooms(date: str = '', user=Depends(student)):
+    """The rooms of one day with the state of every time, for the booking page."""
+    t = now()
+    with db() as con:
+        days = [r[0] for r in con.execute('SELECT DISTINCT substr(start_at, 1, 10) FROM slots WHERE start_at > ? ORDER BY 1 LIMIT 8', (iso(t),))]
+        day = date if date in days else (days[0] if days else '')
+        own = con.execute("""SELECT s.id, s.start_at, s.end_at FROM bookings b JOIN slots s ON s.id = b.slot_id
+                             WHERE b.user_id = ? AND b.status = 'confirmed'""", (user['id'],)).fetchall()
+        out = []
+        for room in con.execute('SELECT * FROM rooms ORDER BY name').fetchall():
+            slots = []
+            for s in con.execute('SELECT * FROM slots WHERE room_id = ? AND substr(start_at, 1, 10) = ? ORDER BY start_at', (room['id'], day)).fetchall():
+                state = ('mine' if any(o['id'] == s['id'] for o in own)
+                         else 'past' if s['start_at'] <= iso(t)
+                         else 'booked' if s['status'] != 'open'
+                         else 'clash' if any(o['start_at'] < s['end_at'] and o['end_at'] > s['start_at'] for o in own)
+                         else 'free')
+                slots.append({'slot_id': s['id'], 'start': s['start_at'][11:16], 'end': s['end_at'][11:16], 'state': state})
+            out.append({'id': room['id'], 'name': room['name'], 'place': room['place'], 'capacity': room['capacity'], 'slots': slots})
+    return {'days': [{'date': d, 'label': f"{parse(d).strftime('%a')} {parse(d).day} {parse(d).strftime('%b')}"} for d in days], 'date': day, 'rooms': out}
+
+
+class BookIn(BaseModel):
+    slot_id: int
+    people: int = Field(ge=1, le=12)
+
+
+REFUSALS = {'past': 'That time has already started. Choose a later time.',
+            'clash': 'You already have a booking at that time. You can hold one room at a time slot.',
+            'taken': 'Someone took that time a moment ago. Choose another one.'}
+
+
+@router.post('/bookings')
+def create_booking(body: BookIn, user=Depends(student)):
+    """Booking from the page. It runs the same rules as a yes in the chat."""
+    with db() as con:
+        room = con.execute('SELECT r.* FROM slots s JOIN rooms r ON r.id = s.room_id WHERE s.id = ?', (body.slot_id,)).fetchone()
+        if room is None:
+            raise HTTPException(404, 'That time does not exist.')
+        if body.people > room['capacity']:
+            raise HTTPException(409, f"{room['name']} holds up to {room['capacity']} people. Choose a bigger room.")
+        outcome = tools.apply_booking(con, user, {'slot_id': body.slot_id, 'people': body.people, 'channel': 'on the booking page'})
+        data = outcome.data or {}
+        if 'booking_id' not in data:
+            raise HTTPException(409, REFUSALS[data['refused']])
+        return booking_json(own_booking(con, data['booking_id'], user))
 
 
 @router.get('/bookings/{booking_id}')

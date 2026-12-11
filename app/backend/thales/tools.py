@@ -149,13 +149,13 @@ def apply_booking(con, user, args):
         slot = con.execute('SELECT s.*, r.name AS room_name, r.capacity FROM slots s JOIN rooms r ON r.id = s.room_id WHERE s.id = ?', (args['slot_id'],)).fetchone()
         s, e = parse(slot['start_at']), parse(slot['end_at'])
         if s <= now():
-            return Outcome('That time has already started. I did not book it. Ask me to list the free rooms again.', [step('Booking', 'The time has passed. Wrote nothing')])
+            return Outcome('That time has already started. I did not book it. Ask me to list the free rooms again.', [step('Booking', 'The time has passed. Wrote nothing')], {'refused': 'past'})
         clash = con.execute("""SELECT r.name, sl.start_at FROM bookings b JOIN slots sl ON sl.id = b.slot_id JOIN rooms r ON r.id = sl.room_id
                                WHERE b.user_id = ? AND b.status = 'confirmed' AND sl.start_at < ? AND sl.end_at > ?""", (user['id'], slot['end_at'], slot['start_at'])).fetchone()
         if clash:
             audit(con, user, 'booking.refused', f"slot {slot['id']}", 'Second booking at the same time')
             return Outcome(f"You already have a booking at that time: {clash['name']}, {parse(clash['start_at']).strftime('%H:%M')}. I did not book a second room.",
-                           [step('Booking', 'Refused a second booking at the same time'), step('Audit', 'Logged the refused call')])
+                           [step('Booking', 'Refused a second booking at the same time'), step('Audit', 'Logged the refused call')], {'refused': 'clash'})
         took = con.execute("UPDATE slots SET status = 'booked' WHERE id = ? AND status = 'open'", (slot['id'],)).rowcount
         if took == 0:
             audit(con, user, 'booking.conflict', f"slot {slot['id']}", 'The slot was taken before the booking was written')
@@ -164,8 +164,9 @@ def apply_booking(con, user, args):
             return Outcome(f"{slot['room_name']} at {s.strftime('%H:%M')} was taken a moment ago. The closest alternatives:\n{alt_text}\nReply with the name of the room." if alts
                            else f"{slot['room_name']} at {s.strftime('%H:%M')} was taken a moment ago and no other room is free then. Ask me for another day.",
                            [step('Booking', 'The slot was taken. Wrote nothing'), step('Audit', 'Logged the conflict')],
-                           {'listing': [{'room_id': r['room_id'], 'room': r['name'], 'date': s.strftime('%Y-%m-%d'), 'start': parse(r['start_at']).strftime('%H:%M'), 'people': args['people']} for r in alts[:3]]})
-        cur = con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)', (slot['id'], user['id'], args['people'], iso(now())))
+                           {'refused': 'taken', 'listing': [{'room_id': r['room_id'], 'room': r['name'], 'date': s.strftime('%Y-%m-%d'), 'start': parse(r['start_at']).strftime('%H:%M'), 'people': args['people']} for r in alts[:3]]})
+        cur = con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at, channel) VALUES (?,?,?,?,?)',
+                          (slot['id'], user['id'], args['people'], iso(now()), args.get('channel') or 'in the assistant chat'))
         audit(con, user, 'booking.create', f'booking {cur.lastrowid}', f"{slot['room_name']} {slot['start_at']} for {args['people']} people")
         con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
                     (user['id'], 'Room booking confirmed', f"{slot['room_name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}.", iso(now())))

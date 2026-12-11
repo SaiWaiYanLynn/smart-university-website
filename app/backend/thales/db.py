@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS slots (
 CREATE TABLE IF NOT EXISTS bookings (
   id INTEGER PRIMARY KEY AUTOINCREMENT, slot_id INTEGER NOT NULL REFERENCES slots(id),
   user_id TEXT NOT NULL REFERENCES users(id), people INTEGER NOT NULL DEFAULT 1,
-  status TEXT NOT NULL DEFAULT 'confirmed', created_at TEXT NOT NULL
+  status TEXT NOT NULL DEFAULT 'confirmed', created_at TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'in the assistant chat'
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_confirmed_booking_per_slot ON bookings(slot_id) WHERE status = 'confirmed';
 CREATE TABLE IF NOT EXISTS charges (
@@ -199,7 +199,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 7  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 8  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
 
 
 def init(reset: bool = False) -> None:

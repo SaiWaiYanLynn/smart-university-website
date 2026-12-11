@@ -37,6 +37,8 @@ The assistant also answers rule questions from the Student Handbook (`backend/th
 
 The portal also shows the timetable and grades (`academics.py`) and library loans with renewal and a catalogue search (`library.py`). The student can ask the assistant the same things, and a renewal in the chat asks for a yes.
 
+Under My bookings, New booking shows every room and time of a day, so a student can also book without the chat. The same rules apply.
+
 ## The three journeys
 
 | Journey | Steps |

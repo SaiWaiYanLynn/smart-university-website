@@ -18,7 +18,7 @@ export default function Bookings() {
   return (
     <div>
       <PageHeader title="My bookings" subtitle="Study rooms you reserved."
-        action={<Link to="/assistant" className={buttonClass('primary')}><Plus className="size-4" aria-hidden />New booking</Link>} />
+        action={<Link to="/bookings/new" className={buttonClass('primary')}><Plus className="size-4" aria-hidden />New booking</Link>} />
       <div className="mt-6">
         <FilterChips<Tab> label="Filter bookings" value={tab} onChange={setTab} items={[
           { key: 'all', label: 'All', count: c?.all }, { key: 'upcoming', label: 'Upcoming', count: c?.upcoming },
@@ -26,11 +26,11 @@ export default function Bookings() {
       </div>
       <div className="mt-4">
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading your bookings" /> : q.data.items.length === 0 ? (
-          <EmptyState title="No bookings here">Nothing matches this filter. <Link to="/assistant" className="text-primary underline">Ask the assistant to book a room.</Link></EmptyState>
+          <EmptyState title="No bookings here">Nothing matches this filter. <Link to="/bookings/new" className="text-primary underline">Book a study room.</Link></EmptyState>
         ) : (
           <ResponsiveTable rows={q.data.items} rowKey={(b) => b.id} onRowClick={(b) => navigate(`/bookings/${b.id}`)} columns={[
             { header: 'Room', cell: (b) => <Link to={`/bookings/${b.id}`} className="text-primary underline-offset-4 hover:underline" onClick={(e) => e.stopPropagation()}>{b.room}</Link> },
-            { header: 'Date', cell: (b) => `${b.weekday.slice(0, 3)} ${b.date} 2026` }, { header: 'Time', cell: (b) => b.time }, { header: 'People', cell: (b) => b.people },
+            { header: 'Date', cell: (b) => `${b.weekday.slice(0, 3)} ${b.date} ${b.year}` }, { header: 'Time', cell: (b) => b.time }, { header: 'People', cell: (b) => b.people },
             { header: 'Status', cell: (b) => <StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill> }]} />
         )}
       </div>

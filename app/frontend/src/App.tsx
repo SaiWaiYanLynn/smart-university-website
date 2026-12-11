@@ -12,6 +12,7 @@ import Handbook from './pages/Handbook'
 import Home from './pages/Home'
 import Library from './pages/Library'
 import Login, { homeFor } from './pages/Login'
+import NewBooking from './pages/NewBooking'
 import NotFound from './pages/NotFound'
 import Notifications from './pages/Notifications'
 import RequestDetail from './pages/RequestDetail'
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/requests" element={<Requests />} />
         <Route path="/requests/:id" element={<RequestDetail />} />
         <Route path="/bookings" element={<Bookings />} />
+        <Route path="/bookings/new" element={<NewBooking />} />
         <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/notifications" element={<Notifications />} />
       </Route>

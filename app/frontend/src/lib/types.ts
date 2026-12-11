@@ -20,6 +20,8 @@ export interface Booking {
   place: string
   date: string
   weekday: string
+  year: number
+  channel: string
   start: string
   end: string
   time: string
@@ -29,6 +31,12 @@ export interface Booking {
   when: string
   access_code: string
   booked_at: string
+}
+
+export interface RoomDay {
+  days: { date: string; label: string }[]
+  date: string
+  rooms: { id: string; name: string; place: string; capacity: number; slots: { slot_id: number; start: string; end: string; state: 'free' | 'booked' | 'mine' | 'past' | 'clash' }[] }[]
 }
 
 export interface RequestItem {

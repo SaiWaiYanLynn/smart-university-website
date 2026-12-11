@@ -19,7 +19,7 @@ export default function BookingDetail() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   if (!q.data) return <LoadingBlock rows={4} label="Loading the booking" />
   const b = q.data
-  const rows: [string, string][] = [['Room', b.room], ['Place', b.place], ['Date', `${b.weekday} ${b.date} 2026`], ['Time', b.time], ['People', String(b.people)], ['Access code', b.access_code], ['Booked', stamp(b.booked_at)], ['Reference', b.reference]]
+  const rows: [string, string][] = [['Room', b.room], ['Place', b.place], ['Date', `${b.weekday} ${b.date} ${b.year}`], ['Time', b.time], ['People', String(b.people)], ['Access code', b.access_code], ['Booked', stamp(b.booked_at)], ['Reference', b.reference]]
   const errorText = cancel.error instanceof ApiError ? cancel.error.message : null
   return (
     <div>
@@ -37,7 +37,7 @@ export default function BookingDetail() {
           <Card className="p-6">
             <h2 className="text-heading-20 text-foreground">Activity</h2>
             <ul className="mt-4 space-y-3 text-body-14">
-              <li><p className="text-body-12 text-muted-foreground">Booked in the assistant chat</p><p className="text-foreground">{stamp(b.booked_at)}</p></li>
+              <li><p className="text-body-12 text-muted-foreground">Booked {b.channel}</p><p className="text-foreground">{stamp(b.booked_at)}</p></li>
               {b.status === 'cancelled' && <li><p className="text-body-12 text-muted-foreground">Cancelled by you</p><p className="text-foreground">The room is open for others.</p></li>}
             </ul>
           </Card>

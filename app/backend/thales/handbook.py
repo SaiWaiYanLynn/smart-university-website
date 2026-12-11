@@ -21,7 +21,7 @@ _ROWS = [
      'deadline, due date, how to pay, pay tuition, pay my tuition, payment method, bank transfer, slip, pay the fee'),
     ('4.2', 'Fees and payment', 'Late payment', 'A late payment has a fee of 500 THB. Course registration for the next semester stays closed until the balance is 0 THB.',
      'late payment, pay late, late fee, penalty, not paid in time'),
-    ('5.1', 'Study rooms', 'Booking a room', 'Study rooms are booked in slots of two hours, for 1 to 12 people. You can hold one room at a time slot. Book through the assistant.',
+    ('5.1', 'Study rooms', 'Booking a room', 'Study rooms are booked in slots of two hours, for 1 to 12 people. You can hold one room at a time slot. Book through the assistant or on the booking page.',
      'book a room, room booking, study room, how long can i book, how many people'),
     ('5.2', 'Study rooms', 'Cancelling a booking', 'You can cancel a booking up to 2 hours before the start time. After that the booking stays and the room is held for your group.',
      'cancel, cancellation, cancel a booking, cancel my booking'),
