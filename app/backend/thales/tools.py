@@ -328,6 +328,7 @@ def conversation_of(con, user_id: str) -> int:
 
 
 def apply_send_reminders(con, user, args):
+    from .channels import push  # imported here, because channels needs the engine, and the engine needs the tools
     sent = []
     with tx(con):
         for cid in args['charge_ids']:
@@ -340,6 +341,7 @@ def apply_send_reminders(con, user, args):
                         (conv, 'assistant', 'Student Services', text, json.dumps({'kind': 'reminder'}), iso(now())))
             con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)', (ch['user_id'], 'Tuition fee reminder', text, iso(now())))
             audit(con, user, 'reminder.send', f"student {ch['student_no']}", f"Tuition fee reminder, {ch['amount']} THB")
+            push(con, ch['user_id'], text)
             sent.append(ch['name'])
     t = now().strftime('%H:%M')
     if not sent:

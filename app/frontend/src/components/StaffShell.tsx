@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardList, LogOut, Menu, MessageCircle, MessagesSquare, ScrollText, X } from 'lucide-react'
+import { ClipboardList, LogOut, Menu, MessageCircle, MessagesSquare, ScrollText, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -24,6 +24,7 @@ export function StaffShell() {
       <NavLink to="/staff/conversations" className={itemClass} onClick={() => setOpen(false)}><MessagesSquare className="size-4" aria-hidden />Conversations<Badge n={waiting} /></NavLink>
       <NavLink to="/staff/assistant" className={itemClass} onClick={() => setOpen(false)}><MessageCircle className="size-4" aria-hidden />Ask the assistant</NavLink>
       <NavLink to="/staff/audit" className={itemClass} onClick={() => setOpen(false)}><ScrollText className="size-4" aria-hidden />Audit log</NavLink>
+      <NavLink to="/staff/profile" className={itemClass} onClick={() => setOpen(false)}><UserRound className="size-4" aria-hidden />Profile</NavLink>
     </nav>
   )
   const account = (

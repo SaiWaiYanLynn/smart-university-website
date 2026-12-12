@@ -65,6 +65,27 @@ def reset_thread(user=Depends(auth.current_user)):
     return {'ok': True}
 
 
+def sniff_image(data: bytes) -> str | None:
+    """The type of a photo from its first bytes, because a channel gives no reliable type."""
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+def store_image(owner_id: str, name: str, mime: str, data: bytes) -> int:
+    folder = Path(settings.upload_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (secrets.token_hex(12) + IMAGE_TYPES[mime])
+    path.write_bytes(data)
+    with db() as con:
+        return con.execute('INSERT INTO files (owner_id, name, path, mime, created_at) VALUES (?,?,?,?,?)',
+                           (owner_id, name[:80], str(path), mime, iso(now()))).lastrowid
+
+
 @router.post('/files')
 async def upload(file: UploadFile, user=Depends(auth.require_role('student'))):
     mime = file.content_type or ''
@@ -73,14 +94,7 @@ async def upload(file: UploadFile, user=Depends(auth.require_role('student'))):
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, 'The photo is bigger than 5 MB.')
-    folder = Path(settings.upload_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / (secrets.token_hex(12) + IMAGE_TYPES[mime])
-    path.write_bytes(data)
-    with db() as con:
-        fid = con.execute('INSERT INTO files (owner_id, name, path, mime, created_at) VALUES (?,?,?,?,?)',
-                          (user['id'], (file.filename or 'photo')[:80], str(path), mime, iso(now()))).lastrowid
-    return {'id': fid, 'name': file.filename, 'mime': mime}
+    return {'id': store_image(user['id'], file.filename or 'photo', mime, data), 'name': file.filename, 'mime': mime}
 
 
 @router.get('/files/{file_id}')

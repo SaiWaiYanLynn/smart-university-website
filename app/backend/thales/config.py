@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ''
     openrouter_model: str = 'openai/gpt-oss-20b:free'
     assistant_mode: str = 'auto'  # auto, live or scripted
+    model_daily_cap: int = 40  # live model calls for each day. Above it, a scripted answer is used. The free tier allows 50.
+    allow_reset: bool = True  # a public address sets it to false, so a stranger cannot wipe the sample data
+    frontend_dir: str = ''  # the built website. A container serves it from the same address as the API.
+    # Chatwoot, the gateway of LINE and Telegram. All four stay empty on a laptop, and then the channels are off.
+    chatwoot_url: str = ''
+    chatwoot_account_id: str = ''
+    chatwoot_bot_token: str = ''  # the access token of the agent bot
+    chatwoot_webhook_token: str = ''  # a secret in the webhook address, so only Chatwoot can call it
+    line_account: str = '@706xhzfs'
+    telegram_bot: str = '@thales_test_bot'
 
 
 settings = Settings()

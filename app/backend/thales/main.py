@@ -1,10 +1,14 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import auth, db
 from .config import now, restart_clock, settings
+from .routes_channels import router as channels_router
 from .routes_chat import router as chat_router
 from .routes_staff import router as staff_router
 from .routes_student import router as student_router
@@ -57,6 +61,8 @@ def health():
 @app.post('/api/demo/reset')
 def reset():
     """Puts all sample data back to its start. Used before a demonstration and by the tests."""
+    if not settings.allow_reset:
+        raise HTTPException(403, 'A reset is not allowed on this server.')
     db.init(reset=True)
     auth.reset_state()
     restart_clock()
@@ -66,3 +72,18 @@ def reset():
 app.include_router(student_router)
 app.include_router(chat_router)
 app.include_router(staff_router)
+app.include_router(channels_router)
+
+# A container serves the built website from the same address as the API. On a laptop the Vite server does it instead.
+_site = Path(settings.frontend_dir) if settings.frontend_dir else None
+if _site and _site.is_dir():
+    app.mount('/assets', StaticFiles(directory=_site / 'assets'), name='assets')
+
+    @app.get('/{path:path}', include_in_schema=False)
+    def website(path: str):
+        if path.startswith('api/'):
+            raise HTTPException(404, 'This address does not exist.')
+        file = (_site / path).resolve()
+        if path and file.is_file() and _site.resolve() in file.parents:
+            return FileResponse(file)
+        return FileResponse(_site / 'index.html')

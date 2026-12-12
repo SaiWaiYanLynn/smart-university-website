@@ -24,6 +24,11 @@ ACTION = {'propose_booking': ({'book'}, {'room', 'booking'}),
           'propose_send_reminders': ({'send'}, {'them', 'reminder', 'reminders'}),
           'propose_request': ({'request', 'submit', 'order', 'send'}, {'document', 'transcript', 'certificate', 'letter', 'card'})}
 NO = re.compile(r"^\s*(no|nope|n|cancel|stop|don'?t|do not|not now|never mind|no,? (thanks|thank you|don'?t))\s*[.!]*\s*$", re.I)
+HELP = re.compile(r'^\s*/?(help|start|menu)\s*[.!?]*\s*$', re.I)
+HELP_TEXT = {
+    'student': 'Here is what I can do for you:\nBook or cancel a study room.\nRequest a document, for example a transcript.\nShow your fee balance, timetable, grades and library loans.\nRenew a library book, or search the catalogue.\n'
+               'Answer questions about the rules in the Student Handbook.\nSend a photo of your payment slip, and a staff member checks it.\nBefore every change I ask for a yes.',
+    'staff': 'Here is what I can do for you:\nList the students who have not paid the tuition.\nSend a fee reminder after your yes.\nRecord a payment after you checked a slip.\nAnswer questions about the rules in the Student Handbook.\nBefore every change I ask for a yes.'}
 SLIP_REPLY = 'Thank you. A staff member from Student Services will check your slip and reply here.'
 PAUSED = 'While a staff member handles this conversation, the assistant is paused.'
 BUSY = 'The assistant is busy now. Try again in a minute, or ask Student Services for help.'
@@ -49,10 +54,10 @@ def conversation(con, kind: str, user) -> sqlite3.Row:
     return con.execute('SELECT * FROM conversations WHERE id = ?', (cid,)).fetchone()
 
 
-def add_message(con, conv_id: int, sender: str, name: str | None, body: str, *, file_id=None, trace=None, mode=None, data=None) -> int:
+def add_message(con, conv_id: int, sender: str, name: str | None, body: str, *, file_id=None, trace=None, mode=None, data=None, channel='web') -> int:
     return con.execute(
-        'INSERT INTO messages (conversation_id, sender, sender_name, body, file_id, trace, mode, data, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-        (conv_id, sender, name, body, file_id, json.dumps(trace) if trace else None, mode, json.dumps(data) if data else None, iso(now()))).lastrowid
+        'INSERT INTO messages (conversation_id, sender, sender_name, body, file_id, trace, mode, data, created_at, channel) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        (conv_id, sender, name, body, file_id, json.dumps(trace) if trace else None, mode, json.dumps(data) if data else None, iso(now()), channel)).lastrowid
 
 
 def message_json(con, r) -> dict:
@@ -61,7 +66,7 @@ def message_json(con, r) -> dict:
     data = json.loads(r['data']) if r['data'] else {}
     return {'id': r['id'], 'sender': r['sender'], 'sender_name': r['sender_name'], 'body': r['body'], 'at': r['created_at'], 'time': at.strftime('%H:%M'),
             'day': f'{at.strftime("%A")} {at.day} {at.strftime("%B")}', 'file': dict(f) if f else None, 'trace': json.loads(r['trace']) if r['trace'] else None,
-            'mode': r['mode'], 'pending': bool(data.get('pending')), 'kind': data.get('kind'), 'source': data.get('source')}
+            'mode': r['mode'], 'pending': bool(data.get('pending')), 'kind': data.get('kind'), 'source': data.get('source'), 'channel': r['channel']}
 
 
 def thread(con, conv_id: int, after: int = 0) -> list[dict]:
@@ -97,9 +102,9 @@ def hand_slip_to_staff(con, conv, user, file_id: int) -> None:
         audit(con, user, 'slip.received', f"conversation {conv['id']}", f'File {file_id}. Not read by the assistant')
 
 
-async def take_turn(con, kind: str, user, text: str, file_id: int | None = None) -> list[dict]:
+async def take_turn(con, kind: str, user, text: str, file_id: int | None = None, channel: str = 'web') -> list[dict]:
     conv = conversation(con, kind, user)
-    first = add_message(con, conv['id'], 'user', user['name'], text, file_id=file_id)
+    first = add_message(con, conv['id'], 'user', user['name'], text, file_id=file_id, channel=channel)
     conv = con.execute('SELECT * FROM conversations WHERE id = ?', (conv['id'],)).fetchone()
     if conv['owner'] != 'assistant':
         return thread(con, conv['id'], first - 1)  # a person owns the chat, so the assistant stays silent
@@ -115,6 +120,10 @@ async def take_turn(con, kind: str, user, text: str, file_id: int | None = None)
         if NO.match(text):
             add_message(con, conv['id'], 'assistant', 'Assistant', 'Nothing was changed.', mode='rule', trace=[T.step('Supervisor', 'You said no'), T.step('Audit', 'Wrote nothing')])
             return thread(con, conv['id'], first - 1)
+
+    if HELP.match(text):
+        add_message(con, conv['id'], 'assistant', 'Assistant', HELP_TEXT.get(user['role'], HELP_TEXT['staff']), mode='rule', trace=[T.step('Supervisor', 'Answered a help request. No tool was needed')])
+        return thread(con, conv['id'], first - 1)
 
     ctx = Context(user=dict(user), history=history(con, conv['id']), tools=T.tools_for(user['role']))
     decision, used, note = None, None, None

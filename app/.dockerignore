@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+backend/thales.db*
+backend/uploads
+backend/.env
+backend/tests
+backend/scripts
+frontend/e2e
+frontend/test-results
+frontend/playwright-report

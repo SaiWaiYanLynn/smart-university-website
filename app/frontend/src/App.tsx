@@ -14,6 +14,7 @@ import Library from './pages/Library'
 import Login, { homeFor } from './pages/Login'
 import NewBooking from './pages/NewBooking'
 import NotFound from './pages/NotFound'
+import Profile from './pages/Profile'
 import Notifications from './pages/Notifications'
 import RequestDetail from './pages/RequestDetail'
 import Requests from './pages/Requests'
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/bookings/new" element={<NewBooking />} />
         <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/profile" element={<Profile />} />
       </Route>
       <Route path="/staff" element={<Protected role="staff"><StaffShell /></Protected>}>
         <Route index element={<Navigate to="queue" replace />} />
@@ -61,6 +63,7 @@ export default function App() {
         <Route path="conversations/:id" element={<ConversationDetail />} />
         <Route path="assistant" element={<StaffAssistant />} />
         <Route path="audit" element={<AuditLog />} />
+        <Route path="profile" element={<Profile />} />
         <Route path="requests/:id" element={<StaffRequest />} />
       </Route>
       <Route path="*" element={<NotFound />} />

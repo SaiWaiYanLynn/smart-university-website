@@ -6,7 +6,7 @@ LiveBrain asks a model on OpenRouter. Both return the same kind of decision, so 
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 
@@ -228,6 +228,19 @@ def to_openai_tool(t: ToolSpec) -> dict:
     return {'type': 'function', 'function': {'name': t.name, 'description': t.description, 'parameters': t.parameters}}
 
 
+_spent = {'day': '', 'calls': 0}
+
+
+def spend_model_call() -> None:
+    """Counts one live call. Above the daily cap the engine falls back to the scripted brain."""
+    today = date.today().isoformat()
+    if _spent['day'] != today:
+        _spent.update(day=today, calls=0)
+    if _spent['calls'] >= settings.model_daily_cap:
+        raise BrainUnavailable('The daily limit of model calls is reached.')
+    _spent['calls'] += 1
+
+
 class LiveBrain:
     mode = 'live'
     url = 'https://openrouter.ai/api/v1/chat/completions'
@@ -254,6 +267,7 @@ class LiveBrain:
     async def decide(self, ctx: Context):
         if not settings.openrouter_api_key:
             raise BrainUnavailable('No model key is set.')
+        spend_model_call()
         payload = {'model': settings.openrouter_model, 'messages': self.messages(ctx), 'tools': [to_openai_tool(t) for t in ctx.tools],
                    'tool_choice': 'auto', 'temperature': 0.2, 'max_tokens': 400}
         headers = {'Authorization': f'Bearer {settings.openrouter_api_key}', 'HTTP-Referer': 'https://localhost', 'X-Title': 'Thales University prototype'}

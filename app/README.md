@@ -39,6 +39,16 @@ The portal also shows the timetable and grades (`academics.py`) and library loan
 
 Under My bookings, New booking shows every room and time of a day, so a student can also book without the chat. The same rules apply.
 
+## LINE and Telegram
+
+Chatwoot (self-hosted) owns the LINE and Telegram accounts and calls our webhook `POST /api/channels/chatwoot?token=...` for every new message. The same assistant answers, and Chatwoot sends the plain text back, so all channels share one chat history with the web chat.
+A student links a chat account with a one-time code: Profile, Get a code, then send `link 123456` to the bot. Staff replies and fee reminders also reach the linked channel. The settings are in `backend/.env.example`. Without them the channels are off and the rest works as before.
+
+## Run it as a container
+
+`app/Dockerfile` builds the website and the API into one image that listens on port 8000. Mount a volume on `/data`, which holds the database and the uploaded photos. On a public address set `THALES_ALLOW_RESET=false`.
+The model has a daily cap (`THALES_MODEL_DAILY_CAP`, default 40), so a stranger cannot use up the free quota. Above it a scripted answer is used.
+
 ## The three journeys
 
 | Journey | Steps |
@@ -66,6 +76,6 @@ cd app/frontend && npx playwright test          # the journeys in a real browser
 
 - The full design has one supervisor and four agents. The prototype models each agent as a group of tools that one model call chooses from.
 - The handbook search matches keywords. The full design uses vector search over real documents.
-- LINE and Telegram are in the Figma designs only. The prototype uses the web chat.
+- LINE and Telegram work through Chatwoot only when a Chatwoot server is connected. A staff member answers a slip photo from the staff console, and the reply goes back to the channel. Staff cannot yet answer in the Chatwoot screen and have our records follow.
 - The sign-in is a mock. There is no Keycloak, and the demo password is shared.
 - Not built: instructor and administrator views. The staff console is made for desktop and tablet.

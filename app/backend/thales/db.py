@@ -52,8 +52,14 @@ CREATE TABLE IF NOT EXISTS conversations (
 );
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
-  sender TEXT NOT NULL, sender_name TEXT, body TEXT NOT NULL, file_id INTEGER, trace TEXT, mode TEXT, data TEXT, created_at TEXT NOT NULL
+  sender TEXT NOT NULL, sender_name TEXT, body TEXT NOT NULL, file_id INTEGER, trace TEXT, mode TEXT, data TEXT, created_at TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'web'
 );
+CREATE TABLE IF NOT EXISTS channel_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id), channel TEXT NOT NULL, external_id TEXT NOT NULL,
+  chatwoot_conversation_id INTEGER, linked_at TEXT NOT NULL, UNIQUE (channel, external_id)
+);
+CREATE TABLE IF NOT EXISTS link_codes (code TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS files (
   id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
   path TEXT NOT NULL, mime TEXT NOT NULL, created_at TEXT NOT NULL
@@ -132,7 +138,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     """Resets all data to the sample data."""
     start = start or datetime.fromisoformat(settings.demo_start)
     day0 = start.replace(hour=0, minute=0, second=0, microsecond=0)
-    for t in ('loans', 'books', 'pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
+    for t in ('link_codes', 'channel_links', 'loans', 'books', 'pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
               'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
@@ -199,7 +205,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 8  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 9  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
 
 
 def init(reset: bool = False) -> None:

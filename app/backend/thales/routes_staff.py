@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import auth, documents, engine, tools
+from . import auth, channels, documents, engine, tools
 from .common import audit, day_label, parse
 from .config import now
 from .db import db, iso, tx
@@ -28,7 +28,7 @@ def row_json(con, c) -> dict:
     last = con.execute("SELECT body, sender FROM messages WHERE conversation_id = ? AND sender != 'system' ORDER BY id DESC LIMIT 1", (c['id'],)).fetchone()
     return {'id': c['id'], 'student': student['name'], 'student_no': student['student_no'], 'initials': student['initials'], 'owner': c['owner'],
             'reason': REASONS.get(c['reason'] or '', c['reason']), 'handed_at': c['handed_at'], 'ago': ago(c['handed_at'] or c['created_at']),
-            'preview': (last['body'][:90] if last else ''), 'channel': 'Web chat'}
+            'preview': (last['body'][:90] if last else ''), 'channel': channels.channel_of(con, c['id'])}
 
 
 @router.get('/conversations')
@@ -63,7 +63,7 @@ def conversation(conv_id: int, user=Depends(staff), after: int = 0):
         st = con.execute('SELECT name, student_no, program, year, initials FROM users WHERE id = ?', (c['user_id'],)).fetchone()
         owner = con.execute('SELECT name FROM users WHERE id = ?', (c['staff_id'],)).fetchone() if c['staff_id'] else None
         return {'id': c['id'], 'owner': c['owner'], 'owner_name': owner['name'] if owner else None, 'mine': c['staff_id'] == user['id'],
-                'student': dict(st), 'channel': 'Web chat', 'reason': REASONS.get(c['reason'] or '', c['reason']), 'handed_at': c['handed_at'],
+                'student': dict(st), 'channel': channels.channel_of(con, c['id']), 'reason': REASONS.get(c['reason'] or '', c['reason']), 'handed_at': c['handed_at'],
                 'messages': engine.thread(con, c['id'], after), 'fees': fees_of(con, c['user_id'])}
 
 
@@ -92,6 +92,7 @@ def reply(conv_id: int, body: ReplyIn, user=Depends(staff)):
         if c['owner'] != 'staff' or c['staff_id'] != user['id']:
             raise HTTPException(409, 'Take over the conversation before you reply.')
         engine.add_message(con, conv_id, 'staff', f"{user['name']}, {user['unit']}", body.text.strip())
+        channels.relay_staff(con, c['user_id'], conv_id, body.text.strip())
         return {'messages': engine.thread(con, conv_id)[-1:]}
 
 

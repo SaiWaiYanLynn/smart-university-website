@@ -144,7 +144,7 @@ test('a student cannot open the staff console', async ({ page }) => {
 test('phone width: no page scrolls sideways', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, 'Wai Yan Lynn')
-  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests', '/requests/REQ-2026-0481', '/studies', '/studies?tab=grades', '/library', '/bookings/new']) {
+  for (const path of ['/dashboard', '/assistant', '/bookings', '/bookings/1', '/fees', '/notifications', '/requests', '/requests/REQ-2026-0481', '/studies', '/studies?tab=grades', '/library', '/bookings/new', '/profile']) {
     await page.goto(path)
     await expect(page.getByRole('banner')).toBeVisible()
     await page.waitForTimeout(300)
@@ -295,4 +295,13 @@ test('a student books a room on the booking page', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm booking' }).click()
   await expect(page.getByRole('heading', { name: 'Library Room B2' })).toBeVisible()
   await expect(page.getByText('Booked on the booking page')).toBeVisible()
+})
+
+test('the profile page shows the account, and the code button waits for the channel gateway', async ({ page }) => {
+  await signIn(page, 'Wai Yan Lynn')
+  await page.getByRole('link', { name: 'Your profile' }).click()
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+  await expect(page.getByText('67111411', { exact: true })).toBeVisible()
+  await expect(page.getByText('The chat apps are off on this server')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Get a code' })).toBeDisabled()
 })
