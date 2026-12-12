@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Banner, Button, Card, Dialog, ErrorState, FilterChips, LoadingBlock, PageHeader } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import type { Booking, RoomDay } from '../lib/types'
@@ -31,8 +31,7 @@ export default function NewBooking() {
   const label = v.days.find((d) => d.date === v.date)?.label ?? ''
   return (
     <div>
-      <p className="text-body-14 text-muted-foreground"><Link to="/bookings" className="hover:underline">My bookings</Link> / New booking</p>
-      <div className="mt-2"><PageHeader title="Book a study room" subtitle="Choose a day and the size of your group, then a free time. Each slot is two hours." /></div>
+      <PageHeader title="Book a study room" subtitle="Choose a day and the size of your group, then a free time. Each slot is two hours." />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>

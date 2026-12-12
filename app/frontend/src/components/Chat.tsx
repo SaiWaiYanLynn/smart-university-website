@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { CheckCircle2, Paperclip, Send, X } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Bot, CheckCircle2, Paperclip, Send, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { tokenStore } from '../lib/api'
 import type { ChatMessage, TraceStep } from '../lib/types'
@@ -24,10 +24,24 @@ export function AuthImage({ id, alt, className }: { id: number; alt: string; cla
   return <img src={src} alt={alt} className={className} />
 }
 
-function Typing() {
+function BotAvatar({ thinking = false }: { thinking?: boolean }) {
   return (
-    <div role="status" aria-label="The assistant is writing" className="flex w-fit items-center gap-1 rounded-lg border border-border bg-surface px-4 py-3">
-      {[0, 150, 300].map((d) => <span key={d} className="size-2 animate-bounce rounded-full bg-muted-foreground motion-reduce:animate-none" style={{ animationDelay: `${d}ms` }} />)}
+    <span aria-hidden="true" className={clsx('grid size-8 shrink-0 place-items-center rounded-full border border-border bg-primary-subtle text-primary-subtle-foreground', thinking && 'motion-safe:animate-pulse')}>
+      <Bot className="size-5" />
+    </span>
+  )
+}
+
+function Thinking() {
+  return (
+    <div role="status" aria-label="The assistant is thinking" className="chat-message-enter flex items-start gap-2">
+      <BotAvatar thinking />
+      <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-body-12 text-muted-foreground" aria-hidden="true">
+        <span>Thinking…</span>
+        <span className="inline-flex items-center gap-1">
+          {[0, 1, 2].map((dot) => <span key={dot} className="chat-typing-dot size-1.5 rounded-full bg-primary" />)}
+        </span>
+      </div>
     </div>
   )
 }
@@ -38,20 +52,22 @@ function Bubble({ m }: { m: ChatMessage }) {
   }
   const mine = m.sender === 'user'
   const staff = m.sender === 'staff'
+  const assistant = m.sender === 'assistant'
   return (
-    <div className={clsx('flex flex-col', mine ? 'items-end' : 'items-start')}>
-      {staff && <p className="mb-1 text-body-12 text-muted-foreground">{m.sender_name}</p>}
-      <div className={clsx('max-w-[85%] rounded-lg px-4 py-3 text-body-14 whitespace-pre-line',
-        mine ? 'bg-primary text-primary-foreground' : staff ? 'border border-info bg-info-subtle text-foreground' : 'border border-border bg-surface text-foreground',
-        m.mode === 'busy' && 'border-warning bg-warning-subtle')}>
-        {m.file && <AuthImage id={m.file.id} alt="The photo that was sent" className="mb-2 max-h-56 rounded-md" />}
-        {m.body}
-        {m.source && <Link to={`/handbook#s-${m.source}`} className="mt-2 block text-label-12 text-primary underline underline-offset-2">Read section {m.source} in the Handbook</Link>}
+    <div className="flex items-start gap-2">
+      {assistant && <BotAvatar />}
+      <div className={clsx('flex min-w-0 flex-1 flex-col', mine ? 'items-end' : 'items-start')}>
+        {assistant && <span className="sr-only">Thales Assistant</span>}
+        {staff && <p className="mb-1 text-body-12 text-muted-foreground">{m.sender_name}</p>}
+        <div className={clsx('max-w-[85%] rounded-lg px-4 py-3 text-body-14 whitespace-pre-line [overflow-wrap:anywhere]',
+          mine ? 'bg-primary text-primary-foreground' : staff ? 'border border-info bg-info-subtle text-foreground' : 'border border-border bg-surface text-foreground',
+          m.mode === 'busy' && 'border-warning bg-warning-subtle')}>
+          {m.file && <AuthImage id={m.file.id} alt="The photo that was sent" className="mb-2 max-h-56 rounded-md" />}
+          {m.body}
+          {m.source && <Link to={`/handbook#s-${m.source}`} className="mt-2 block text-label-12 text-primary underline underline-offset-2">Read section {m.source} in the Handbook</Link>}
+        </div>
+        {m.time && <p className="mt-1 text-body-12 text-muted-foreground">{m.time}</p>}
       </div>
-      <p className="mt-1 flex items-center gap-2 text-body-12 text-muted-foreground">
-        {m.time}
-        {m.mode === 'scripted' && <span className="rounded-full border border-border-strong px-2 text-label-12">Scripted demonstration</span>}
-      </p>
     </div>
   )
 }
@@ -59,20 +75,24 @@ function Bubble({ m }: { m: ChatMessage }) {
 export function MessageList({ messages, typing, empty }: { messages: ChatMessage[]; typing: boolean; empty?: ReactNode }) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [messages.length, typing])
-  if (messages.length === 0 && !typing) return <div className="flex flex-1 items-center justify-center p-6">{empty}</div>
+  if (messages.length === 0 && !typing) return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="grid min-h-full place-items-center p-6">{empty}</div>
+    </div>
+  )
   return (
     // A photo loads after the first scroll and makes the list longer, so scroll again then.
-    <div role="log" aria-label="Messages" tabIndex={0} onLoadCapture={() => end.current?.scrollIntoView({ block: 'end' })} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6">
+    <div role="log" aria-label="Messages" tabIndex={0} onLoadCapture={() => end.current?.scrollIntoView({ block: 'end' })} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4 md:p-6">
       {messages.map((m, i) => {
         const divider = m.day !== messages[i - 1]?.day
         return (
-          <div key={m.id} className="flex flex-col gap-3">
+          <div key={m.id} className={clsx('flex flex-col gap-3', i === messages.length - 1 && m.sender !== 'system' && 'chat-message-enter')}>
             {divider && <p className="text-center text-body-12 text-muted-foreground">{m.day}</p>}
             <Bubble m={m} />
           </div>
         )
       })}
-      {typing && <Typing />}
+      {typing && <Thinking />}
       <div ref={end} />
     </div>
   )
@@ -91,6 +111,7 @@ export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip
   const [text, setText] = useState('')
   const [pick, setPick] = useState<Pick>({ file: null, preview: null })
   const input = useRef<HTMLInputElement>(null)
+  const messageId = useId()
 
   function choose(file: File | null) {
     if (pick.preview) URL.revokeObjectURL(pick.preview)
@@ -112,7 +133,7 @@ export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip
     )
   }
   return (
-    <form onSubmit={submit} className="border-t border-border p-3 md:p-4">
+    <form onSubmit={submit} className="shrink-0 border-t border-border p-3 md:p-4">
       {pick.preview && (
         <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-surface-muted p-2">
           <img src={pick.preview} alt="The photo that you will send" className="size-14 rounded object-cover" />
@@ -127,8 +148,8 @@ export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip
             <button type="button" aria-label="Attach a photo" onClick={() => input.current?.click()} className="grid size-10 shrink-0 place-items-center rounded-md text-foreground hover:bg-surface-muted"><Paperclip className="size-5" /></button>
           </>
         )}
-        <label className="sr-only" htmlFor="chat-input">Message</label>
-        <input id="chat-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} maxLength={1000} autoComplete="off"
+        <label className="sr-only" htmlFor={messageId}>Message</label>
+        <input id={messageId} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} maxLength={1000} autoComplete="off"
           className="min-h-10 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-3 text-body-14 text-foreground placeholder:text-muted-foreground" />
         <Button type="submit" disabled={disabled || (!text.trim() && !pick.file)}><Send className="size-4" aria-hidden />Send</Button>
       </div>
@@ -144,7 +165,7 @@ export function Composer({ onSend, disabled, placeholder, allowPhoto, sampleSlip
 
 export function TracePanel({ trace }: { trace: TraceStep[] | null | undefined }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-sm">
+    <div className="card-enter rounded-lg border border-border bg-surface p-4 shadow-sm">
       <h2 className="text-label-14 text-foreground">What the assistant did</h2>
       {!trace || trace.length === 0 ? (
         <p className="mt-2 text-body-12 text-muted-foreground">The steps of each answer show here.</p>

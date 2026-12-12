@@ -23,7 +23,7 @@ export default function Notifications() {
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading your notifications" /> : items.length === 0 ? (
           <EmptyState title={tab === 'unread' ? 'All messages are read' : 'No messages yet'}>New messages about your requests, bookings and payments show here.</EmptyState>
         ) : items.map((n) => (
-          <article key={n.id} className={clsx('flex gap-4 rounded-lg border p-4', n.read ? 'border-border bg-surface' : 'border-border bg-primary-subtle')}>
+          <article key={n.id} className={clsx('card-enter flex gap-4 rounded-lg border p-4', n.read ? 'border-border bg-surface' : 'border-border bg-primary-subtle')}>
             <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-primary"><Bell className="size-5" /></span>
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-3"><h2 className="text-label-14 text-foreground">{n.title}</h2><span className="flex items-center gap-2 whitespace-nowrap text-body-12 text-muted-foreground">{n.when}{!n.read && <><span aria-hidden className="size-2 rounded-full bg-primary" /><span className="sr-only">Unread</span></>}</span></div>

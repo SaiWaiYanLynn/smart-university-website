@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { Banner, Button, Card, Dialog, ErrorState, LoadingBlock, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { stamp } from '../lib/format'
@@ -23,8 +23,7 @@ export default function BookingDetail() {
   const errorText = cancel.error instanceof ApiError ? cancel.error.message : null
   return (
     <div>
-      <p className="text-body-14 text-muted-foreground"><Link to="/bookings" className="hover:underline">My bookings</Link> / {b.reference}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="text-heading-32 text-foreground">{b.room}</h1><StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill></div>
+      <div className="flex flex-wrap items-center gap-3"><h1 className="text-heading-32 text-foreground">{b.room}</h1><StatusPill tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</StatusPill></div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">

@@ -66,4 +66,33 @@
 html { font-family: var(--font-sans); background: var(--background); color: var(--foreground); }
 body { margin: 0; min-height: 100vh; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@keyframes card-appear {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+@keyframes chat-message-appear {
+  from { opacity: 0.45; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes chat-typing {
+  0%, 60%, 100% { opacity: 0.5; translate: 0 0; }
+  30% { opacity: 1; translate: 0 -3px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-enter { animation: card-appear 280ms var(--ease-standard); }
+  .card-interactive { transition: translate 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
+  .card-interactive:focus-visible, .card-interactive:focus-within { box-shadow: var(--shadow-md); }
+  .chat-message-enter { animation: chat-message-appear 240ms var(--ease-standard); }
+  .chat-typing-dot { animation: chat-typing 1s ease-in-out infinite; }
+  .chat-typing-dot:nth-child(2) { animation-delay: 120ms; }
+  .chat-typing-dot:nth-child(3) { animation-delay: 240ms; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-interactive:hover { translate: 0 -2px; box-shadow: var(--shadow-md); }
+}
+
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

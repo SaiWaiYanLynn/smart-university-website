@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AssistantLink } from '../components/AssistantPopup'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, buttonClass, Card, DemoLabel, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
+import { Banner, Button, buttonClass, Card, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
+import { withThinkingTime } from '../lib/assistant'
 import { useAuth } from '../lib/auth'
 import { thb } from '../lib/format'
 import type { AuditItem, QueueItem, StaffConversation, StaffConversationRow, Thread } from '../lib/types'
@@ -15,13 +17,13 @@ export function Queue() {
   const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: QueueItem[] }>('/staff/queue'), refetchInterval: 5000 })
   return (
     <div>
-      <PageHeader title="Queue" subtitle="Chats and requests that wait for a person." action={<Link to="/staff/assistant" className={buttonClass('accent')}>Ask the assistant</Link>} />
+      <PageHeader title="Queue" subtitle="Chats and requests that wait for a person." action={<AssistantLink to="/staff/assistant" className={buttonClass('accent')}>Ask the assistant</AssistantLink>} />
       <div className="mt-6">
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading the queue" /> : q.data.items.length === 0 ? (
           <EmptyState title="Nothing waits for you">New chats and requests show here.</EmptyState>
         ) : (
-          <ResponsiveTable rows={q.data.items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => navigate(i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`)} columns={[
-            { header: 'Item', cell: (i) => <Link to={i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`} onClick={(e) => e.stopPropagation()} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> },
+          <ResponsiveTable rows={q.data.items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => navigate(i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`, { state: { fromQueue: true } })} columns={[
+            { header: 'Item', cell: (i) => <Link to={i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`} state={{ fromQueue: true }} onClick={(e) => e.stopPropagation()} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> },
             { header: 'State', cell: (i) => <StatusPill tone={i.state === 'Waiting for staff' ? 'warning' : i.state === 'Staff handling' ? 'info' : i.state === 'Ready' ? 'success' : 'neutral'}>{i.state}</StatusPill> },
             { header: 'Waiting', cell: (i) => <span className="text-muted-foreground">{i.ago}</span> }]} />
         )}
@@ -44,7 +46,7 @@ export function Conversations() {
           <ul className="space-y-3">
             {q.data.items.map((c) => (
               <li key={c.id}>
-                <button type="button" onClick={() => navigate(`/staff/conversations/${c.id}`)} className="flex w-full items-center gap-4 rounded-lg border border-border bg-surface p-4 text-left shadow-sm hover:bg-surface-muted">
+                <button type="button" onClick={() => navigate(`/staff/conversations/${c.id}`)} className="card-enter card-interactive flex w-full items-center gap-4 rounded-lg border border-border bg-surface p-4 text-left shadow-sm hover:bg-surface-muted">
                   <span aria-hidden className="grid size-10 place-items-center rounded-full bg-primary-subtle text-label-14 text-primary-subtle-foreground">{c.initials}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2"><span className="text-label-14 text-foreground">{c.student}</span><span className="text-body-12 text-muted-foreground">{c.student_no}</span>
@@ -117,7 +119,7 @@ export function ConversationDetail() {
     <div>
       <div className="flex flex-wrap items-center gap-3"><h1 className="text-heading-24 text-foreground">Conversation with {c.student.name}</h1><StatusPill tone={c.owner === 'waiting' ? 'warning' : 'info'}>{c.owner === 'waiting' ? 'Waiting for staff' : 'In progress'}</StatusPill></div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]">
-        <section aria-label="Conversation" className="flex min-h-[560px] flex-col rounded-lg border border-border bg-surface shadow-sm xl:h-[calc(100vh-170px)]">
+        <section aria-label="Conversation" className="card-enter flex min-h-[560px] flex-col rounded-lg border border-border bg-surface shadow-sm xl:h-[calc(100vh-170px)]">
           <div className="p-4 pb-0">
             {mine ? (
               <Banner tone="info" title="You are handling this conversation"><div className="flex flex-wrap items-center justify-between gap-3"><p>The assistant is paused while you reply.</p><Button variant="outline" size="sm" disabled={release.isPending} onClick={() => release.mutate(undefined, { onSuccess: () => { qc.removeQueries({ queryKey: ['staff-conversation', id] }); navigate('/staff/conversations') } })}>Release back to assistant</Button></div></Banner>
@@ -150,36 +152,45 @@ export function ConversationDetail() {
 /* ---------- Ask the assistant (console) ---------- */
 const STAFF_SUGGESTIONS = ['How many students have not paid the tuition fee yet?', "Student 67111411 paid this semester's fee. Update the database."]
 
-export function StaffAssistant() {
+export function StaffAssistant({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth()
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const q = useQuery({ queryKey: ['assistant'], queryFn: () => api<Thread>('/assistant') })
   const send = useMutation({
-    mutationFn: (text: string) => api('/assistant/messages', { method: 'POST', body: { text } }),
+    mutationFn: (text: string) => withThinkingTime(() => api('/assistant/messages', { method: 'POST', body: { text } })),
     onMutate: (text) => { setError(null); setDraft(text) },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['assistant'] }); await qc.invalidateQueries({ queryKey: ['staff-queue'] }) },
+    onSuccess: async () => {
+      const views = ['assistant', 'staff-queue', 'staff-audit', 'staff-conversation']
+      await Promise.all(views.map((view) => qc.invalidateQueries({ queryKey: [view] })))
+    },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'The message was not sent. Try again.'),
     onSettled: () => setDraft(null),
   })
   const t = q.data
   const messages = [...(t?.messages ?? []), ...(draft ? [{ id: -1, sender: 'user' as const, sender_name: null, body: draft, at: '', time: '', day: t?.messages.at(-1)?.day ?? '', file: null, trace: null, mode: null, pending: false, kind: null }] : [])]
   const trace = [...(t?.messages ?? [])].reverse().find((m) => m.sender === 'assistant' && m.trace)?.trace
+  const chat = (
+    <section aria-label="Chat with the assistant" className={`flex min-w-0 flex-col ${compact ? 'min-h-0 flex-1' : 'card-enter min-h-[560px] rounded-lg border border-border bg-surface shadow-sm xl:h-[calc(100vh-150px)]'}`}>
+      {q.isError ? <div className="p-6"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : !t ? <div className="flex-1 p-6"><p role="status" className="text-body-14 text-muted-foreground">Loading the chat</p></div> : (
+        <MessageList messages={messages} typing={send.isPending} empty={
+          <div className="max-w-md text-center"><p className="text-heading-20 text-foreground">What do you need?</p>
+            <p className="mt-1 text-body-14 text-muted-foreground">Ask about unpaid fees, send a reminder, or record a payment after you checked a slip. Type yes to confirm a change.</p>
+            <div className="mt-4 flex flex-col gap-2">{STAFF_SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send.mutate(s)} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div></div>} />
+      )}
+      {error && <div className="px-4 pb-2"><Banner tone="error" title="The message was not sent"><p>{error}</p></Banner></div>}
+      <Composer onSend={(text) => send.mutateAsync(text)} disabled={send.isPending || !t} placeholder={compact ? 'Your message' : 'Ask about students or fees'} />
+    </section>
+  )
+
+  if (compact) return chat
+
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3"><h1 className="text-heading-24 text-foreground">Ask the assistant</h1><DemoLabel /></div>
+      <h1 className="text-heading-24 text-foreground">Ask the assistant</h1>
       <div className="mt-4 grid gap-6 xl:grid-cols-[1fr_300px]">
-        <section aria-label="Chat with the assistant" className="flex min-h-[560px] flex-col rounded-lg border border-border bg-surface shadow-sm xl:h-[calc(100vh-150px)]">
-          {q.isError ? <div className="p-6"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : !t ? <div className="flex-1 p-6"><p role="status" className="text-body-14 text-muted-foreground">Loading the chat</p></div> : (
-            <MessageList messages={messages} typing={send.isPending} empty={
-              <div className="max-w-md text-center"><p className="text-heading-20 text-foreground">What do you need?</p>
-                <p className="mt-1 text-body-14 text-muted-foreground">Ask about unpaid fees, send a reminder, or record a payment after you checked a slip. Type yes to confirm a change.</p>
-                <div className="mt-4 flex flex-col gap-2">{STAFF_SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send.mutate(s)} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div></div>} />
-          )}
-          {error && <div className="px-4 pb-2"><Banner tone="error" title="The message was not sent"><p>{error}</p></Banner></div>}
-          <Composer onSend={(text) => send.mutateAsync(text)} disabled={send.isPending || !t} placeholder="Ask about students or fees" />
-        </section>
+        {chat}
         <aside className="space-y-4" aria-label="Details">
           <TracePanel trace={trace} />
           <Card className="p-4"><h2 className="text-label-14 text-foreground">Your rights</h2>
