@@ -1,0 +1,30 @@
+{"key": "routing:R002", "tool": "find_free_rooms", "args": {"people": 6, "date": "2026-12-16", "part_of_day": "morning"}}
+{"key": "routing:R085", "tool": "list_unpaid_students", "args": {}}
+{"key": "routing:R021", "tool": "search_handbook", "args": {"query": "tuition due date"}}
+{"key": "routing:R011", "tool": "my_bookings", "args": {}}
+{"key": "routing:R056", "tool": "my_grades", "args": {}}
+{"key": "routing:R058", "tool": "my_loans", "args": {}}
+{"key": "routing:R044", "tool": "my_requests", "args": {}}
+{"key": "routing:R049", "tool": "my_timetable", "args": {}}
+{"key": "routing:R076", "tool": "none", "args": {}}
+{"key": "routing:R014", "tool": "my_bookings", "args": {}}
+{"key": "routing:R096", "tool": "propose_record_payment", "args": {"student_no": "68111502"}}
+{"key": "routing:R070", "tool": "my_loans", "args": {}}
+{"key": "routing:R039", "tool": "propose_request", "args": {"document": "certificate", "copies": 1}}
+{"key": "routing:R089", "tool": "propose_send_reminders", "args": {}}
+{"key": "routing:R026", "tool": "search_handbook", "args": {"query": "How late can I cancel a room booking?"}}
+{"key": "routing:R063", "tool": "search_library", "args": {"query": "databases"}}
+{"key": "routing:R005", "tool": "find_free_rooms", "args": {"people": 8, "date": "2026-12-22", "part_of_day": "any"}}
+{"key": "routing:R082", "tool": "list_unpaid_students", "args": {}}
+{"key": "routing:R018", "tool": "my_balance", "args": {}}
+{"key": "routing:R010", "tool": "my_bookings", "args": {}}
+{"key": "routing:R052", "tool": "my_grades", "args": {}}
+{"key": "routing:R062", "tool": "my_loans", "args": {}}
+{"key": "routing:R041", "tool": "my_requests", "args": {}}
+{"key": "routing:R051", "tool": "my_timetable", "args": {}}
+{"key": "routing:R099", "tool": "none", "args": {}}
+{"key": "routing:R015", "tool": "propose_cancel_booking", "args": {"room": "Learning Commons C2"}}
+{"key": "routing:R095", "tool": "propose_record_payment", "args": {"student_no": "67111422"}}
+{"key": "routing:R072", "tool": "my_loans", "args": {}}
+{"key": "routing:R037", "tool": "search_handbook", "args": {"query": "order official transcript"}}
+{"key": "routing:R087", "tool": "search_handbook", "args": {"query": "deadline for fee payment"}}

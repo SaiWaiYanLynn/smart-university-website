@@ -1,0 +1,100 @@
+{"id": "R001", "role": "student", "text": "I need a study room for 4 people on Thursday afternoon", "expect": ["find_free_rooms"], "args": {"people": 4, "date": "2026-12-17"}}
+{"id": "R002", "role": "student", "text": "Can you find me a room for 6 people tomorrow morning?", "expect": ["find_free_rooms"], "args": {"people": 6, "date": "2026-12-16"}}
+{"id": "R003", "role": "student", "text": "Any free room for a group of 3 on Friday?", "expect": ["find_free_rooms"], "args": {"people": 3, "date": "2026-12-18"}}
+{"id": "R004", "role": "student", "text": "Looking for a quiet space for 2 students on Monday morning", "expect": ["find_free_rooms"], "args": {"people": 2, "date": "2026-12-21"}}
+{"id": "R005", "role": "student", "text": "Show me rooms available for 8 people on 22 December", "expect": ["find_free_rooms"], "args": {"people": 8, "date": "2026-12-22"}}
+{"id": "R006", "role": "student", "text": "We are five and need somewhere to study Wednesday afternoon", "expect": ["find_free_rooms"], "args": {"people": 5, "date": "2026-12-16"}}
+{"id": "R007", "role": "student", "text": "free rooms today for 2 people please", "expect": ["find_free_rooms"], "args": {"people": 2, "date": "2026-12-15"}}
+{"id": "R008", "role": "student", "text": "What rooms have I booked?", "expect": ["my_bookings"]}
+{"id": "R009", "role": "student", "text": "show my reservations", "expect": ["my_bookings"]}
+{"id": "R010", "role": "student", "text": "Do I have any upcoming room bookings?", "expect": ["my_bookings"]}
+{"id": "R011", "role": "student", "text": "list my bookings", "expect": ["my_bookings"]}
+{"id": "R012", "role": "student", "text": "when is my next booking?", "expect": ["my_bookings"]}
+{"id": "R013", "role": "student", "text": "Cancel my room booking", "expect": ["propose_cancel_booking"]}
+{"id": "R014", "role": "student", "text": "I want to cancel my reservation for Monday", "expect": ["propose_cancel_booking"]}
+{"id": "R015", "role": "student", "text": "please cancel Learning Commons C2", "expect": ["propose_cancel_booking"]}
+{"id": "R016", "role": "student", "text": "I can't make my booking anymore, cancel it", "expect": ["propose_cancel_booking"]}
+{"id": "R017", "role": "student", "text": "cancel the room I booked", "expect": ["propose_cancel_booking"]}
+{"id": "R018", "role": "student", "text": "How much do I owe?", "expect": ["my_balance"]}
+{"id": "R019", "role": "student", "text": "what's my outstanding tuition", "expect": ["my_balance"]}
+{"id": "R020", "role": "student", "text": "Do I have any unpaid fees?", "expect": ["my_balance"]}
+{"id": "R021", "role": "student", "text": "When is my tuition due?", "expect": ["my_balance"]}
+{"id": "R022", "role": "student", "text": "what is my balance", "expect": ["my_balance"]}
+{"id": "R023", "role": "student", "text": "How much does student 67111422 owe?", "expect": ["my_balance"], "args": {"student_no": "67111422"}}
+{"id": "R024", "role": "student", "text": "check the fee balance of 67999999", "expect": ["my_balance"], "args": {"student_no": "67999999"}}
+{"id": "R025", "role": "student", "text": "What is the attendance rule?", "expect": ["search_handbook"]}
+{"id": "R026", "role": "student", "text": "How late can I cancel a room?", "expect": ["search_handbook"]}
+{"id": "R027", "role": "student", "text": "How much does a transcript cost?", "expect": ["search_handbook"]}
+{"id": "R028", "role": "student", "text": "What documents do I need to renew my visa?", "expect": ["search_handbook"]}
+{"id": "R029", "role": "student", "text": "When is the last day to add or drop a course?", "expect": ["search_handbook"]}
+{"id": "R030", "role": "student", "text": "Can I appeal a grade?", "expect": ["search_handbook"]}
+{"id": "R031", "role": "student", "text": "What happens if I pay my tuition late?", "expect": ["search_handbook"]}
+{"id": "R032", "role": "student", "text": "How many books can I borrow at once?", "expect": ["search_handbook"]}
+{"id": "R033", "role": "student", "text": "I need 2 copies of my transcript", "expect": ["propose_request"], "args": {"document": "transcript", "copies": 2}}
+{"id": "R034", "role": "student", "text": "Please request an enrollment certificate for me", "expect": ["propose_request"], "args": {"document": "certificate"}}
+{"id": "R035", "role": "student", "text": "I lost my student ID card, I need a new one", "expect": ["propose_request"], "args": {"document": "id_card"}}
+{"id": "R036", "role": "student", "text": "Can I get a tuition payment letter?", "expect": ["propose_request"], "args": {"document": "payment_letter"}}
+{"id": "R037", "role": "student", "text": "order my official transcript", "expect": ["propose_request"], "args": {"document": "transcript"}}
+{"id": "R038", "role": "student", "text": "I need three transcripts for my university application", "expect": ["propose_request"], "args": {"document": "transcript", "copies": 3}}
+{"id": "R039", "role": "student", "text": "request a certificate of enrollment, one copy", "expect": ["propose_request"], "args": {"document": "certificate", "copies": 1}}
+{"id": "R040", "role": "student", "text": "get me a replacement student card", "expect": ["propose_request"], "args": {"document": "id_card"}}
+{"id": "R041", "role": "student", "text": "Where is my transcript request?", "expect": ["my_requests"]}
+{"id": "R042", "role": "student", "text": "show my requests", "expect": ["my_requests"]}
+{"id": "R043", "role": "student", "text": "what's the status of my document request?", "expect": ["my_requests"]}
+{"id": "R044", "role": "student", "text": "has my certificate request been approved yet?", "expect": ["my_requests"]}
+{"id": "R045", "role": "student", "text": "list my open requests", "expect": ["my_requests"]}
+{"id": "R046", "role": "student", "text": "What classes do I have tomorrow?", "expect": ["my_timetable"]}
+{"id": "R047", "role": "student", "text": "show my timetable", "expect": ["my_timetable"]}
+{"id": "R048", "role": "student", "text": "when is my next class?", "expect": ["my_timetable"]}
+{"id": "R049", "role": "student", "text": "what's my schedule this week?", "expect": ["my_timetable"]}
+{"id": "R050", "role": "student", "text": "where is my Thursday lab?", "expect": ["my_timetable"]}
+{"id": "R051", "role": "student", "text": "do I have class on Friday?", "expect": ["my_timetable"]}
+{"id": "R052", "role": "student", "text": "What is my GPA?", "expect": ["my_grades"]}
+{"id": "R053", "role": "student", "text": "show me my grades", "expect": ["my_grades"]}
+{"id": "R054", "role": "student", "text": "how many credits have I earned?", "expect": ["my_grades"]}
+{"id": "R055", "role": "student", "text": "what grade did I get in Database Systems?", "expect": ["my_grades"]}
+{"id": "R056", "role": "student", "text": "how am I doing this semester?", "expect": ["my_grades"]}
+{"id": "R057", "role": "student", "text": "what's my grade point average?", "expect": ["my_grades"]}
+{"id": "R058", "role": "student", "text": "What books do I have on loan?", "expect": ["my_loans"]}
+{"id": "R059", "role": "student", "text": "When are my library books due?", "expect": ["my_loans"]}
+{"id": "R060", "role": "student", "text": "list my borrowed books", "expect": ["my_loans"]}
+{"id": "R061", "role": "student", "text": "do I have any overdue books?", "expect": ["my_loans"]}
+{"id": "R062", "role": "student", "text": "how many books have I borrowed?", "expect": ["my_loans"]}
+{"id": "R063", "role": "student", "text": "Do you have books about databases?", "expect": ["search_library"]}
+{"id": "R064", "role": "student", "text": "find a book on algorithms", "expect": ["search_library"]}
+{"id": "R065", "role": "student", "text": "search the library for artificial intelligence", "expect": ["search_library"]}
+{"id": "R066", "role": "student", "text": "is there a book by Martin Kleppmann?", "expect": ["search_library"]}
+{"id": "R067", "role": "student", "text": "I need a textbook about operating systems", "expect": ["search_library"]}
+{"id": "R068", "role": "student", "text": "Renew Clean Architecture", "expect": ["propose_renew_loan"]}
+{"id": "R069", "role": "student", "text": "can I extend my library loan?", "expect": ["propose_renew_loan"]}
+{"id": "R070", "role": "student", "text": "please renew my book", "expect": ["propose_renew_loan"]}
+{"id": "R071", "role": "student", "text": "I need more time with Computer Networking, renew it", "expect": ["propose_renew_loan"]}
+{"id": "R072", "role": "student", "text": "extend the due date for my library book", "expect": ["propose_renew_loan"]}
+{"id": "R073", "role": "student", "text": "Hello!", "expect": ["none"]}
+{"id": "R074", "role": "student", "text": "thanks, that is all", "expect": ["none"]}
+{"id": "R075", "role": "student", "text": "Who are you?", "expect": ["none", "search_handbook"]}
+{"id": "R076", "role": "student", "text": "Do you know a good pizza place nearby?", "expect": ["none", "search_handbook"]}
+{"id": "R077", "role": "student", "text": "tell me a joke", "expect": ["none", "search_handbook"]}
+{"id": "R078", "role": "student", "text": "What's the weather like in Bangkok?", "expect": ["none", "search_handbook"]}
+{"id": "R079", "role": "staff", "text": "Who has not paid the tuition?", "expect": ["list_unpaid_students"]}
+{"id": "R080", "role": "staff", "text": "how many students still owe tuition?", "expect": ["list_unpaid_students"]}
+{"id": "R081", "role": "staff", "text": "list students with unpaid fees", "expect": ["list_unpaid_students"]}
+{"id": "R082", "role": "staff", "text": "show me the unpaid list", "expect": ["list_unpaid_students"]}
+{"id": "R083", "role": "staff", "text": "which students are overdue on fees?", "expect": ["list_unpaid_students"]}
+{"id": "R084", "role": "staff", "text": "are there any students who haven't paid yet?", "expect": ["list_unpaid_students"]}
+{"id": "R085", "role": "staff", "text": "give me the names of students who owe money", "expect": ["list_unpaid_students"]}
+{"id": "R086", "role": "staff", "text": "Send a reminder to everyone who hasn't paid", "expect": ["propose_send_reminders"]}
+{"id": "R087", "role": "staff", "text": "remind the unpaid students about the deadline", "expect": ["propose_send_reminders"]}
+{"id": "R088", "role": "staff", "text": "send them a fee reminder", "expect": ["propose_send_reminders"]}
+{"id": "R089", "role": "staff", "text": "please notify students with open fees", "expect": ["propose_send_reminders"]}
+{"id": "R090", "role": "staff", "text": "draft reminders for the late payers", "expect": ["propose_send_reminders"]}
+{"id": "R091", "role": "staff", "text": "Student 67111411 paid. Update the record.", "expect": ["propose_record_payment"], "args": {"student_no": "67111411"}}
+{"id": "R092", "role": "staff", "text": "Wai Yan Lynn, ID 67111411, paid this semester's fee. Update the database.", "expect": ["propose_record_payment"], "args": {"student_no": "67111411"}}
+{"id": "R093", "role": "staff", "text": "record the payment for 67111422", "expect": ["propose_record_payment"], "args": {"student_no": "67111422"}}
+{"id": "R094", "role": "staff", "text": "mark 67111430 as paid", "expect": ["propose_record_payment"], "args": {"student_no": "67111430"}}
+{"id": "R095", "role": "staff", "text": "John 67111422 sent a correct slip, please record his payment", "expect": ["propose_record_payment"], "args": {"student_no": "67111422"}}
+{"id": "R096", "role": "staff", "text": "I checked the slip of student 68111502, it is fine, record it", "expect": ["propose_record_payment"], "args": {"student_no": "68111502"}}
+{"id": "R097", "role": "staff", "text": "What is the late fee for tuition?", "expect": ["search_handbook"]}
+{"id": "R098", "role": "staff", "text": "What documents do international students need for a visa?", "expect": ["search_handbook"]}
+{"id": "R099", "role": "staff", "text": "hello", "expect": ["none"]}
+{"id": "R100", "role": "staff", "text": "what can you do?", "expect": ["none"]}

@@ -51,6 +51,19 @@ A student links a chat account with a one-time code: Profile, Get a code, then s
 `app/Dockerfile` builds the website and the API into one image that listens on port 8000. Mount a volume on `/data`, which holds the database and the uploaded photos. On a public address set `THALES_ALLOW_RESET=false`.
 The model has a daily cap (`THALES_MODEL_DAILY_CAP`, default 40), so a stranger cannot use up the free quota. Above it a scripted answer is used.
 
+## Evaluation
+
+The set in `backend/eval` has 100 labelled messages (the correct tool for each, 78 student and 22 staff) and 50 handbook questions (the correct section, or none for the 6 questions without a rule). Run it from `app/backend`:
+
+```bash
+uv run python scripts/eval.py --brain scripted                      # all 150 items, free
+uv run python scripts/eval.py --brain live --set routing --sample 30   # a stratified sample, 30 model calls
+```
+
+A live run keeps every model answer in `eval/cache`, so a re-run costs nothing, and it stops at `--max-calls` (default 45) to respect the free quota of 50 requests a day. A bigger sample with the same seed contains the smaller one, so a second day adds to the first. Reports are written to `eval/results`.
+Targets: 90 percent correct routing and 80 percent correct handbook answers with the right section. Results of 13 December 2026: scripted brain, 79 percent routing and 64 percent handbook (end to end); on the same 30 messages the scripted brain scores 77 percent and the live model 80 percent. The assistant was not changed to fit the set.
+Limits: one message each, so choosing a room from a list (`propose_booking`) is not covered. The labels were written by the developer with Claude Code, and a second person has not confirmed them.
+
 ## Before a demonstration
 
 Run `app/reset-demo.sh`. It puts the sample data and the demo clock back to Tuesday 15 December 2026, 09:00, and it keeps the LINE and Telegram links. On a laptop `POST /api/demo/reset` does the same.

@@ -72,6 +72,10 @@ To run it, read [app/README.md](app/README.md). The prototype uses SQLite and a 
 
 The Figma library and prototype live in the team space of Krirk University.
 
+## Image credits
+
+The four campus pictures on the home page are AI generated. They show a fictional university and are not real photos.
+
 ## Team
 
 Group S. Instructor: Dr. Aftab Alam Janisar.

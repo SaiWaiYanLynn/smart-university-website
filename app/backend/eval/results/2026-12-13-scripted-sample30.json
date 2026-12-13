@@ -1,0 +1,424 @@
+{
+ "routing": {
+  "rows": [
+   {
+    "id": "R002",
+    "role": "student",
+    "text": "Can you find me a room for 6 people tomorrow morning?",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 6,
+     "date": "2026-12-16"
+    },
+    "got": "find_free_rooms",
+    "got_args": {
+     "people": 6,
+     "date": "2026-12-16",
+     "part_of_day": "morning"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R085",
+    "role": "staff",
+    "text": "give me the names of students who owe money",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R021",
+    "role": "student",
+    "text": "When is my tuition due?",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R011",
+    "role": "student",
+    "text": "list my bookings",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "my_bookings",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R056",
+    "role": "student",
+    "text": "how am I doing this semester?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "how am I doing this semester?"
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R058",
+    "role": "student",
+    "text": "What books do I have on loan?",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R044",
+    "role": "student",
+    "text": "has my certificate request been approved yet?",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "propose_request",
+    "got_args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R049",
+    "role": "student",
+    "text": "what's my schedule this week?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "my_timetable",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R076",
+    "role": "student",
+    "text": "Do you know a good pizza place nearby?",
+    "expect": [
+     "none",
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "Do you know a good pizza place nearby?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R014",
+    "role": "student",
+    "text": "I want to cancel my reservation for Monday",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R096",
+    "role": "staff",
+    "text": "I checked the slip of student 68111502, it is fine, record it",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "68111502"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "68111502"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R070",
+    "role": "student",
+    "text": "please renew my book",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "propose_renew_loan",
+    "got_args": {
+     "title": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R039",
+    "role": "student",
+    "text": "request a certificate of enrollment, one copy",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R089",
+    "role": "staff",
+    "text": "please notify students with open fees",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R026",
+    "role": "student",
+    "text": "How late can I cancel a room?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "How late can I cancel a room?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R063",
+    "role": "student",
+    "text": "Do you have books about databases?",
+    "expect": [
+     "search_library"
+    ],
+    "got": "search_library",
+    "got_args": {
+     "query": "databases"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R005",
+    "role": "student",
+    "text": "Show me rooms available for 8 people on 22 December",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 8,
+     "date": "2026-12-22"
+    },
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R082",
+    "role": "staff",
+    "text": "show me the unpaid list",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R018",
+    "role": "student",
+    "text": "How much do I owe?",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R010",
+    "role": "student",
+    "text": "Do I have any upcoming room bookings?",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R052",
+    "role": "student",
+    "text": "What is my GPA?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "my_grades",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R062",
+    "role": "student",
+    "text": "how many books have I borrowed?",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R041",
+    "role": "student",
+    "text": "Where is my transcript request?",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "my_requests",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R051",
+    "role": "student",
+    "text": "do I have class on Friday?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R099",
+    "role": "staff",
+    "text": "hello",
+    "expect": [
+     "none"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R015",
+    "role": "student",
+    "text": "please cancel Learning Commons C2",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": "learning commons c2"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R095",
+    "role": "staff",
+    "text": "John 67111422 sent a correct slip, please record his payment",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "67111422"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "67111422"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R072",
+    "role": "student",
+    "text": "extend the due date for my library book",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R037",
+    "role": "student",
+    "text": "order my official transcript",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "transcript"
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "transcript",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R087",
+    "role": "staff",
+    "text": "remind the unpaid students about the deadline",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "propose_send_reminders",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   }
+  ]
+ },
+ "qa": null
+}

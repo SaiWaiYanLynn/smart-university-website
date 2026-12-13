@@ -1,0 +1,1916 @@
+{
+ "routing": {
+  "rows": [
+   {
+    "id": "R001",
+    "role": "student",
+    "text": "I need a study room for 4 people on Thursday afternoon",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 4,
+     "date": "2026-12-17"
+    },
+    "got": "find_free_rooms",
+    "got_args": {
+     "people": 4,
+     "date": "2026-12-17",
+     "part_of_day": "afternoon"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R002",
+    "role": "student",
+    "text": "Can you find me a room for 6 people tomorrow morning?",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 6,
+     "date": "2026-12-16"
+    },
+    "got": "find_free_rooms",
+    "got_args": {
+     "people": 6,
+     "date": "2026-12-16",
+     "part_of_day": "morning"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R003",
+    "role": "student",
+    "text": "Any free room for a group of 3 on Friday?",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 3,
+     "date": "2026-12-18"
+    },
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R004",
+    "role": "student",
+    "text": "Looking for a quiet space for 2 students on Monday morning",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 2,
+     "date": "2026-12-21"
+    },
+    "got": "find_free_rooms",
+    "got_args": {
+     "people": 2,
+     "date": "2026-12-21",
+     "part_of_day": "morning"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R005",
+    "role": "student",
+    "text": "Show me rooms available for 8 people on 22 December",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 8,
+     "date": "2026-12-22"
+    },
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R006",
+    "role": "student",
+    "text": "We are five and need somewhere to study Wednesday afternoon",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 5,
+     "date": "2026-12-16"
+    },
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R007",
+    "role": "student",
+    "text": "free rooms today for 2 people please",
+    "expect": [
+     "find_free_rooms"
+    ],
+    "args": {
+     "people": 2,
+     "date": "2026-12-15"
+    },
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R008",
+    "role": "student",
+    "text": "What rooms have I booked?",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "What rooms have I booked?"
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R009",
+    "role": "student",
+    "text": "show my reservations",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "my_bookings",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R010",
+    "role": "student",
+    "text": "Do I have any upcoming room bookings?",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R011",
+    "role": "student",
+    "text": "list my bookings",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "my_bookings",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R012",
+    "role": "student",
+    "text": "when is my next booking?",
+    "expect": [
+     "my_bookings"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "when is my next booking?"
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R013",
+    "role": "student",
+    "text": "Cancel my room booking",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R014",
+    "role": "student",
+    "text": "I want to cancel my reservation for Monday",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R015",
+    "role": "student",
+    "text": "please cancel Learning Commons C2",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": "learning commons c2"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R016",
+    "role": "student",
+    "text": "I can't make my booking anymore, cancel it",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R017",
+    "role": "student",
+    "text": "cancel the room I booked",
+    "expect": [
+     "propose_cancel_booking"
+    ],
+    "got": "propose_cancel_booking",
+    "got_args": {
+     "room": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R018",
+    "role": "student",
+    "text": "How much do I owe?",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R019",
+    "role": "student",
+    "text": "what's my outstanding tuition",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R020",
+    "role": "student",
+    "text": "Do I have any unpaid fees?",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R021",
+    "role": "student",
+    "text": "When is my tuition due?",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R022",
+    "role": "student",
+    "text": "what is my balance",
+    "expect": [
+     "my_balance"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R023",
+    "role": "student",
+    "text": "How much does student 67111422 owe?",
+    "expect": [
+     "my_balance"
+    ],
+    "args": {
+     "student_no": "67111422"
+    },
+    "got": "my_balance",
+    "got_args": {
+     "student_no": "67111422"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R024",
+    "role": "student",
+    "text": "check the fee balance of 67999999",
+    "expect": [
+     "my_balance"
+    ],
+    "args": {
+     "student_no": "67999999"
+    },
+    "got": "my_balance",
+    "got_args": {
+     "student_no": "67999999"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R025",
+    "role": "student",
+    "text": "What is the attendance rule?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "What is the attendance rule?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R026",
+    "role": "student",
+    "text": "How late can I cancel a room?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "How late can I cancel a room?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R027",
+    "role": "student",
+    "text": "How much does a transcript cost?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "How much does a transcript cost?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R028",
+    "role": "student",
+    "text": "What documents do I need to renew my visa?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "What documents do I need to renew my visa?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R029",
+    "role": "student",
+    "text": "When is the last day to add or drop a course?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "When is the last day to add or drop a course?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R030",
+    "role": "student",
+    "text": "Can I appeal a grade?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "Can I appeal a grade?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R031",
+    "role": "student",
+    "text": "What happens if I pay my tuition late?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "my_balance",
+    "got_args": {
+     "student_no": ""
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R032",
+    "role": "student",
+    "text": "How many books can I borrow at once?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "How many books can I borrow at once?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R033",
+    "role": "student",
+    "text": "I need 2 copies of my transcript",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "transcript",
+     "copies": 2
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "transcript",
+     "copies": 2
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R034",
+    "role": "student",
+    "text": "Please request an enrollment certificate for me",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "certificate"
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R035",
+    "role": "student",
+    "text": "I lost my student ID card, I need a new one",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "id_card"
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "id_card",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R036",
+    "role": "student",
+    "text": "Can I get a tuition payment letter?",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "payment_letter"
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "payment_letter",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R037",
+    "role": "student",
+    "text": "order my official transcript",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "transcript"
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "transcript",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R038",
+    "role": "student",
+    "text": "I need three transcripts for my university application",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "transcript",
+     "copies": 3
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "transcript",
+     "copies": 3
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R039",
+    "role": "student",
+    "text": "request a certificate of enrollment, one copy",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R040",
+    "role": "student",
+    "text": "get me a replacement student card",
+    "expect": [
+     "propose_request"
+    ],
+    "args": {
+     "document": "id_card"
+    },
+    "got": "propose_request",
+    "got_args": {
+     "document": "id_card",
+     "copies": 1
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R041",
+    "role": "student",
+    "text": "Where is my transcript request?",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "my_requests",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R042",
+    "role": "student",
+    "text": "show my requests",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "my_requests",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R043",
+    "role": "student",
+    "text": "what's the status of my document request?",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "my_requests",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R044",
+    "role": "student",
+    "text": "has my certificate request been approved yet?",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "propose_request",
+    "got_args": {
+     "document": "certificate",
+     "copies": 1
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R045",
+    "role": "student",
+    "text": "list my open requests",
+    "expect": [
+     "my_requests"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R046",
+    "role": "student",
+    "text": "What classes do I have tomorrow?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "my_timetable",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R047",
+    "role": "student",
+    "text": "show my timetable",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "my_timetable",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R048",
+    "role": "student",
+    "text": "when is my next class?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "my_timetable",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R049",
+    "role": "student",
+    "text": "what's my schedule this week?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "my_timetable",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R050",
+    "role": "student",
+    "text": "where is my Thursday lab?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "my_requests",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R051",
+    "role": "student",
+    "text": "do I have class on Friday?",
+    "expect": [
+     "my_timetable"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R052",
+    "role": "student",
+    "text": "What is my GPA?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "my_grades",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R053",
+    "role": "student",
+    "text": "show me my grades",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "my_grades",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R054",
+    "role": "student",
+    "text": "how many credits have I earned?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "my_grades",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R055",
+    "role": "student",
+    "text": "what grade did I get in Database Systems?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "my_grades",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R056",
+    "role": "student",
+    "text": "how am I doing this semester?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "how am I doing this semester?"
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R057",
+    "role": "student",
+    "text": "what's my grade point average?",
+    "expect": [
+     "my_grades"
+    ],
+    "got": "my_grades",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R058",
+    "role": "student",
+    "text": "What books do I have on loan?",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R059",
+    "role": "student",
+    "text": "When are my library books due?",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "When are my library books due?"
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R060",
+    "role": "student",
+    "text": "list my borrowed books",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R061",
+    "role": "student",
+    "text": "do I have any overdue books?",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R062",
+    "role": "student",
+    "text": "how many books have I borrowed?",
+    "expect": [
+     "my_loans"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R063",
+    "role": "student",
+    "text": "Do you have books about databases?",
+    "expect": [
+     "search_library"
+    ],
+    "got": "search_library",
+    "got_args": {
+     "query": "databases"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R064",
+    "role": "student",
+    "text": "find a book on algorithms",
+    "expect": [
+     "search_library"
+    ],
+    "got": "search_library",
+    "got_args": {
+     "query": "algorithms"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R065",
+    "role": "student",
+    "text": "search the library for artificial intelligence",
+    "expect": [
+     "search_library"
+    ],
+    "got": "search_library",
+    "got_args": {
+     "query": "artificial intelligence"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R066",
+    "role": "student",
+    "text": "is there a book by Martin Kleppmann?",
+    "expect": [
+     "search_library"
+    ],
+    "got": "search_library",
+    "got_args": {
+     "query": "martin kleppmann"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R067",
+    "role": "student",
+    "text": "I need a textbook about operating systems",
+    "expect": [
+     "search_library"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R068",
+    "role": "student",
+    "text": "Renew Clean Architecture",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "propose_renew_loan",
+    "got_args": {
+     "title": "clean architecture"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R069",
+    "role": "student",
+    "text": "can I extend my library loan?",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "can I extend my library loan?"
+    },
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R070",
+    "role": "student",
+    "text": "please renew my book",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "propose_renew_loan",
+    "got_args": {
+     "title": ""
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R071",
+    "role": "student",
+    "text": "I need more time with Computer Networking, renew it",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "propose_renew_loan",
+    "got_args": {
+     "title": "need more time with computer networking it"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R072",
+    "role": "student",
+    "text": "extend the due date for my library book",
+    "expect": [
+     "propose_renew_loan"
+    ],
+    "got": "my_loans",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R073",
+    "role": "student",
+    "text": "Hello!",
+    "expect": [
+     "none"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R074",
+    "role": "student",
+    "text": "thanks, that is all",
+    "expect": [
+     "none"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R075",
+    "role": "student",
+    "text": "Who are you?",
+    "expect": [
+     "none",
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "Who are you?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R076",
+    "role": "student",
+    "text": "Do you know a good pizza place nearby?",
+    "expect": [
+     "none",
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "Do you know a good pizza place nearby?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R077",
+    "role": "student",
+    "text": "tell me a joke",
+    "expect": [
+     "none",
+     "search_handbook"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R078",
+    "role": "student",
+    "text": "What's the weather like in Bangkok?",
+    "expect": [
+     "none",
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "What's the weather like in Bangkok?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R079",
+    "role": "staff",
+    "text": "Who has not paid the tuition?",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R080",
+    "role": "staff",
+    "text": "how many students still owe tuition?",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R081",
+    "role": "staff",
+    "text": "list students with unpaid fees",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R082",
+    "role": "staff",
+    "text": "show me the unpaid list",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R083",
+    "role": "staff",
+    "text": "which students are overdue on fees?",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R084",
+    "role": "staff",
+    "text": "are there any students who haven't paid yet?",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R085",
+    "role": "staff",
+    "text": "give me the names of students who owe money",
+    "expect": [
+     "list_unpaid_students"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R086",
+    "role": "staff",
+    "text": "Send a reminder to everyone who hasn't paid",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "propose_send_reminders",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R087",
+    "role": "staff",
+    "text": "remind the unpaid students about the deadline",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "propose_send_reminders",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R088",
+    "role": "staff",
+    "text": "send them a fee reminder",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "propose_send_reminders",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R089",
+    "role": "staff",
+    "text": "please notify students with open fees",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R090",
+    "role": "staff",
+    "text": "draft reminders for the late payers",
+    "expect": [
+     "propose_send_reminders"
+    ],
+    "got": "list_unpaid_students",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R091",
+    "role": "staff",
+    "text": "Student 67111411 paid. Update the record.",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "67111411"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "67111411"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R092",
+    "role": "staff",
+    "text": "Wai Yan Lynn, ID 67111411, paid this semester's fee. Update the database.",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "67111411"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "67111411"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R093",
+    "role": "staff",
+    "text": "record the payment for 67111422",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "67111422"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "67111422"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R094",
+    "role": "staff",
+    "text": "mark 67111430 as paid",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "67111430"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "67111430"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R095",
+    "role": "staff",
+    "text": "John 67111422 sent a correct slip, please record his payment",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "67111422"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "67111422"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R096",
+    "role": "staff",
+    "text": "I checked the slip of student 68111502, it is fine, record it",
+    "expect": [
+     "propose_record_payment"
+    ],
+    "args": {
+     "student_no": "68111502"
+    },
+    "got": "propose_record_payment",
+    "got_args": {
+     "student_no": "68111502"
+    },
+    "ok": true,
+    "args_ok": true
+   },
+   {
+    "id": "R097",
+    "role": "staff",
+    "text": "What is the late fee for tuition?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "search_handbook",
+    "got_args": {
+     "query": "What is the late fee for tuition?"
+    },
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R098",
+    "role": "staff",
+    "text": "What documents do international students need for a visa?",
+    "expect": [
+     "search_handbook"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": false,
+    "args_ok": null
+   },
+   {
+    "id": "R099",
+    "role": "staff",
+    "text": "hello",
+    "expect": [
+     "none"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   },
+   {
+    "id": "R100",
+    "role": "staff",
+    "text": "what can you do?",
+    "expect": [
+     "none"
+    ],
+    "got": "none",
+    "got_args": {},
+    "ok": true,
+    "args_ok": null
+   }
+  ]
+ },
+ "qa": {
+  "rows": [
+   {
+    "id": "Q001",
+    "question": "How many classes must I attend?",
+    "section": "2.1",
+    "retrieved": "2.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "2.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q002",
+    "question": "What happens if I miss too many lectures?",
+    "section": "2.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q003",
+    "question": "Is there a minimum attendance requirement?",
+    "section": "2.1",
+    "retrieved": "2.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "2.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q004",
+    "question": "Can I take the final exam if I was absent a lot?",
+    "section": "2.1",
+    "retrieved": "2.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "2.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q005",
+    "question": "When can I drop a course?",
+    "section": "2.2",
+    "retrieved": "2.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "2.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q006",
+    "question": "Until which week can I withdraw from a class?",
+    "section": "2.2",
+    "retrieved": "2.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "2.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q007",
+    "question": "What does a W on my transcript mean?",
+    "section": "2.2",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q008",
+    "question": "Can I add a course after the semester started?",
+    "section": "2.2",
+    "retrieved": "2.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "2.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q009",
+    "question": "What if I miss an exam because I was sick?",
+    "section": "3.1",
+    "retrieved": "3.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "3.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q010",
+    "question": "How do I apply for a make-up exam?",
+    "section": "3.1",
+    "retrieved": "3.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "3.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q011",
+    "question": "I missed my midterm because of an emergency, what now?",
+    "section": "3.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q012",
+    "question": "How many days do I have to submit a make-up request?",
+    "section": "3.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "none",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q013",
+    "question": "Can I appeal my grade?",
+    "section": "3.2",
+    "retrieved": "3.2",
+    "retrieval_ok": true,
+    "tool": "my_grades",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q014",
+    "question": "How long do I have to dispute a result?",
+    "section": "3.2",
+    "retrieved": "6.2",
+    "retrieval_ok": false,
+    "tool": "none",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q015",
+    "question": "Who do I write to about a wrong grade?",
+    "section": "3.2",
+    "retrieved": "3.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "3.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q016",
+    "question": "I think my grade is wrong, what can I do?",
+    "section": "3.2",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "my_grades",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q017",
+    "question": "When is the tuition due?",
+    "section": "4.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "my_balance",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q018",
+    "question": "How do I pay my tuition?",
+    "section": "4.1",
+    "retrieved": "4.1",
+    "retrieval_ok": true,
+    "tool": "my_balance",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q019",
+    "question": "What is the deadline for paying Semester 1 fees?",
+    "section": "4.1",
+    "retrieved": "4.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "4.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q020",
+    "question": "What is the penalty for paying late?",
+    "section": "4.2",
+    "retrieved": "4.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "4.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q021",
+    "question": "How much is the late fee?",
+    "section": "4.2",
+    "retrieved": "6.2",
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": "6.2",
+    "e2e_ok": false
+   },
+   {
+    "id": "Q022",
+    "question": "Can I register for next semester if I owe money?",
+    "section": "4.2",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "my_balance",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q023",
+    "question": "What happens if I do not pay on time?",
+    "section": "4.2",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q024",
+    "question": "How long can I book a study room?",
+    "section": "5.1",
+    "retrieved": "5.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "5.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q025",
+    "question": "How many people can use a study room?",
+    "section": "5.1",
+    "retrieved": "5.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "5.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q026",
+    "question": "How do I book a room?",
+    "section": "5.1",
+    "retrieved": "5.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "5.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q027",
+    "question": "Can I hold two rooms at the same time?",
+    "section": "5.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q028",
+    "question": "How late can I cancel a booking?",
+    "section": "5.2",
+    "retrieved": "5.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "5.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q029",
+    "question": "Can I cancel a room 1 hour before?",
+    "section": "5.2",
+    "retrieved": "5.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "5.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q030",
+    "question": "What is the cancellation rule for study rooms?",
+    "section": "5.2",
+    "retrieved": "5.1",
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": "5.1",
+    "e2e_ok": false
+   },
+   {
+    "id": "Q031",
+    "question": "How do I request an official transcript?",
+    "section": "6.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "propose_request",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q032",
+    "question": "Which documents can I request?",
+    "section": "6.1",
+    "retrieved": "6.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "6.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q033",
+    "question": "Where do I ask for an enrollment certificate?",
+    "section": "6.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q034",
+    "question": "How can I get a tuition payment letter?",
+    "section": "6.1",
+    "retrieved": null,
+    "retrieval_ok": false,
+    "tool": "propose_request",
+    "cited": null,
+    "e2e_ok": false
+   },
+   {
+    "id": "Q035",
+    "question": "How much does a transcript cost?",
+    "section": "6.2",
+    "retrieved": "6.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "6.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q036",
+    "question": "What is the price of a new student ID card?",
+    "section": "6.2",
+    "retrieved": "6.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "6.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q037",
+    "question": "How long does it take to get a document?",
+    "section": "6.2",
+    "retrieved": "6.2",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "6.2",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q038",
+    "question": "What do I need to renew my student visa?",
+    "section": "7.3",
+    "retrieved": "7.3",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "7.3",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q039",
+    "question": "Which papers for immigration do I need?",
+    "section": "7.3",
+    "retrieved": "7.3",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "7.3",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q040",
+    "question": "How early should I request visa documents?",
+    "section": "7.3",
+    "retrieved": "7.3",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "7.3",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q041",
+    "question": "How many books can I borrow?",
+    "section": "8.1",
+    "retrieved": "8.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "8.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q042",
+    "question": "How long can I keep a library book?",
+    "section": "8.1",
+    "retrieved": "6.2",
+    "retrieval_ok": false,
+    "tool": "search_handbook",
+    "cited": "6.2",
+    "e2e_ok": false
+   },
+   {
+    "id": "Q043",
+    "question": "How many times can I renew a loan?",
+    "section": "8.1",
+    "retrieved": "8.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "8.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q044",
+    "question": "What is the fine for a late book?",
+    "section": "8.1",
+    "retrieved": "8.1",
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": "8.1",
+    "e2e_ok": true
+   },
+   {
+    "id": "Q045",
+    "question": "Is there a swimming pool on campus?",
+    "section": null,
+    "retrieved": null,
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": true
+   },
+   {
+    "id": "Q046",
+    "question": "What is on the cafeteria menu?",
+    "section": null,
+    "retrieved": null,
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": true
+   },
+   {
+    "id": "Q047",
+    "question": "When does the university close for Christmas?",
+    "section": null,
+    "retrieved": null,
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": true
+   },
+   {
+    "id": "Q048",
+    "question": "How do I join a student club?",
+    "section": null,
+    "retrieved": null,
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": true
+   },
+   {
+    "id": "Q049",
+    "question": "What is the dress code?",
+    "section": null,
+    "retrieved": null,
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": true
+   },
+   {
+    "id": "Q050",
+    "question": "Can I bring my pet to class?",
+    "section": null,
+    "retrieved": null,
+    "retrieval_ok": true,
+    "tool": "search_handbook",
+    "cited": null,
+    "e2e_ok": true
+   }
+  ]
+ }
+}
