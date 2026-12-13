@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     demo_start: str = '2026-12-15T09:00:00'
     demo_frozen: bool = False
     openrouter_api_key: str = ''
-    openrouter_model: str = 'openai/gpt-oss-20b:free'
+    openrouter_model: str = 'nvidia/nemotron-3.5-lightning:free'  # passed 5 of 5 tool calling checks on 24 November
     assistant_mode: str = 'auto'  # auto, live or scripted
     model_daily_cap: int = 40  # live model calls for each day. Above it, a scripted answer is used. The free tier allows 50.
     allow_reset: bool = True  # a public address sets it to false, so a stranger cannot wipe the sample data

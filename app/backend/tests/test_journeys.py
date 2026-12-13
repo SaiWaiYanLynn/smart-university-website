@@ -7,7 +7,7 @@ import pytest
 from thales import brains
 from thales.config import settings
 
-from .conftest import sign_in
+from .conftest import model_reply, sign_in
 
 
 @pytest.fixture(autouse=True)
@@ -223,8 +223,7 @@ def test_live_brain_turns_a_tool_call_into_a_decision(client):
 
     def handler(request):
         seen['payload'] = json.loads(request.content)
-        return httpx.Response(200, json={'choices': [{'message': {'content': None, 'tool_calls': [
-            {'function': {'name': 'find_free_rooms', 'arguments': json.dumps({'people': 6, 'date': '2026-12-17', 'part_of_day': 'afternoon'})}}]}}]})
+        return httpx.Response(200, json=model_reply(tool='find_free_rooms', args={'people': 6, 'date': '2026-12-17', 'part_of_day': 'afternoon'}))
 
     user = {'role': 'student', 'name': 'Wai Yan Lynn'}
     from thales.tools import tools_for

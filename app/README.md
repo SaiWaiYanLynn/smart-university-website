@@ -33,6 +33,8 @@ Without a key, the assistant answers with fixed rules and labels every answer "S
 `THALES_ASSISTANT_MODE=auto` tries the live model and uses a scripted answer when the model is busy. The answer carries the label, so nobody is misled.
 The code decides every write. The model proposes a change, and the change runs only when the next message of the user is a yes.
 
+The live brain is a LangGraph graph (`backend/thales/agent.py`): a supervisor node asks the model on OpenRouter, a validator node cleans the tool arguments, and the engine runs the tool. The model sees only the tools of the role of the user. One message costs one model call. When the model is busy, the key is wrong or the daily cap (`THALES_MODEL_DAILY_CAP`, default 40) is reached, a scripted answer is used and labelled.
+
 The assistant also answers rule questions from the Student Handbook (`backend/thales/handbook.py`) and names the section. It also submits document requests, and staff move each request through its states from the queue.
 
 The portal also shows the timetable and grades (`academics.py`) and library loans with renewal and a catalogue search (`library.py`). The student can ask the assistant the same things, and a renewal in the chat asks for a yes.
@@ -80,7 +82,7 @@ cd app/frontend && npx playwright test          # the journeys in a real browser
 
 ## Known limits
 
-- The full design has one supervisor and four agents. The prototype models each agent as a group of tools that one model call chooses from.
+- The full design has one supervisor and four agents. The prototype has one LangGraph supervisor, and each agent is a group of tools that the supervisor chooses from in one model call.
 - The handbook search matches keywords. The full design uses vector search over real documents.
 - LINE and Telegram work through Chatwoot only when a Chatwoot server is connected. A staff member answers a slip photo from the staff console, and the reply goes back to the channel. Staff cannot yet answer in the Chatwoot screen and have our records follow.
 - The sign-in is a mock. There is no Keycloak, and the demo password is shared.

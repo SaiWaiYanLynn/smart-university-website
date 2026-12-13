@@ -137,6 +137,8 @@ async def take_turn(con, kind: str, user, text: str, file_id: int | None = None,
         return thread(con, conv['id'], first - 1)
 
     trace_note = [T.step('Supervisor', f'The live model was not available ({note}). A scripted answer was used')] if used.mode == 'scripted' and note else []
+    if used.mode == 'live':
+        trace_note = [T.step('Supervisor', f'LangGraph supervisor, model {settings.openrouter_model}, chose the next step')]
     if isinstance(decision, Reply):
         if (decision.data or {}).get('expects') == 'people':
             steps = [T.step('Supervisor', 'Chose the Booking agent for a room request'), T.step('Booking', 'Asked for the group size. Changed nothing')]

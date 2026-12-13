@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 
 import httpx
 
-from . import handbook
+from . import agent, handbook
 from .common import long_day
 from .config import now, settings
 from .tools import ToolSpec
@@ -242,8 +242,8 @@ def spend_model_call() -> None:
 
 
 class LiveBrain:
+    """The live brain. A LangGraph supervisor (thales/agent.py) asks a model on OpenRouter. It has the same two answers as the scripted brain."""
     mode = 'live'
-    url = 'https://openrouter.ai/api/v1/chat/completions'
 
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None):
         self.transport = transport
@@ -268,33 +268,10 @@ class LiveBrain:
         if not settings.openrouter_api_key:
             raise BrainUnavailable('No model key is set.')
         spend_model_call()
-        payload = {'model': settings.openrouter_model, 'messages': self.messages(ctx), 'tools': [to_openai_tool(t) for t in ctx.tools],
-                   'tool_choice': 'auto', 'temperature': 0.2, 'max_tokens': 400}
-        headers = {'Authorization': f'Bearer {settings.openrouter_api_key}', 'HTTP-Referer': 'https://localhost', 'X-Title': 'Thales University prototype'}
         try:
-            async with httpx.AsyncClient(transport=self.transport, timeout=40) as client:
-                res = await client.post(self.url, json=payload, headers=headers)
-        except httpx.HTTPError as e:
-            raise BrainUnavailable(f'The model did not answer: {e.__class__.__name__}') from e
-        if res.status_code == 429:
-            raise BrainUnavailable('The free model limit is reached.')
-        if res.status_code >= 400:
-            raise BrainUnavailable(f'The model service answered {res.status_code}.')
-        try:
-            msg = res.json()['choices'][0]['message']
-        except (KeyError, IndexError, ValueError) as e:
-            raise BrainUnavailable('The model answer had an unexpected shape.') from e
-        calls = msg.get('tool_calls') or []
-        if calls:
-            fn = calls[0]['function']
-            try:
-                args = json.loads(fn.get('arguments') or '{}')
-            except json.JSONDecodeError as e:
-                raise BrainUnavailable('The model sent broken tool arguments.') from e
-            args = args if isinstance(args, dict) else {}
-            args = {k: v for k, v in args.items() if not (isinstance(v, str) and v.strip().lower() in ('none', 'null', ''))}
-            return ToolCall(fn['name'], args)
-        content = re.sub(r'[*_`#]+', '', (msg.get('content') or '')).strip()  # the chat shows plain text, so markdown marks are removed
-        if not content:
-            raise BrainUnavailable('The model sent an empty answer.')
-        return Reply(content)
+            decision = await agent.run(self.messages(ctx), [to_openai_tool(t) for t in ctx.tools], self.transport)
+        except agent.Unavailable as e:
+            raise BrainUnavailable(str(e)) from e
+        if decision['tool']:
+            return ToolCall(decision['tool'], decision['args'])
+        return Reply(decision['text'])
