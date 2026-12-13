@@ -184,6 +184,15 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
              ('Request submitted', 'REQ-2026-0481, official transcript, 2 copies.', day0 - timedelta(days=1) + timedelta(hours=14, minutes=31), 1)]
     for title, body, at, read in notes:
         con.execute('INSERT INTO notifications (user_id, title, body, created_at, read, link) VALUES (?,?,?,?,?,?)', ('u_wyl', title, body, iso(at), read, '/requests/REQ-2026-0481'))
+    # Older messages, all read, so one message stays unread for the demonstration.
+    older = [('Your certificate is ready', 'REQ-2026-0455, enrollment certificate. Collect it at the Registrar.', 6, '/requests/REQ-2026-0455'),
+             ('Timetable published', 'The final exam timetable of Semester 1/2026 is in your Studies page.', 5, '/studies'),
+             ('Library reminder', 'Clean Architecture is due soon. You can renew it in the Library page.', 3, '/library'),
+             ('Room booked', 'Library Room B2 is booked for you. Open My bookings to see the slot.', 2, '/bookings'),
+             ('Fee reminder', 'Tuition for Semester 1/2026 is due on 18 December. Pay by bank transfer and send the slip.', 2, '/fees'),
+             ('Scholarship applications open', 'Applications for Semester 2/2026 close on 8 January. Read the news for the rules.', 1, '/handbook')]
+    for title, body, days, link in older:
+        con.execute('INSERT INTO notifications (user_id, title, body, created_at, read, link) VALUES (?,?,?,?,?,?)', ('u_wyl', title, body, iso(day0 - timedelta(days=days) + timedelta(hours=9)), 1, link))
     # Each request: id, student, type, copies, delivery, fee, channel, and the states it reached as (state, days before today, hour, minute).
     desk = 'Collect at the Registrar'
     reqs = [('REQ-2026-0481', 'u_wyl', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',

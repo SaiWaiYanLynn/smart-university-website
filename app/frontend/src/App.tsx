@@ -13,7 +13,10 @@ import Fees from './pages/Fees'
 import Handbook from './pages/Handbook'
 import Home from './pages/Home'
 import Library from './pages/Library'
+import Campus from './pages/Campus'
 import Login, { homeFor } from './pages/Login'
+import { NewsArticle, NewsList } from './pages/News'
+import Programs from './pages/Programs'
 import NewBooking from './pages/NewBooking'
 import NotFound from './pages/NotFound'
 import Notifications from './pages/Notifications'
@@ -70,6 +73,10 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/programs" element={<Programs />} />
+      <Route path="/news" element={<NewsList />} />
+      <Route path="/news/:slug" element={<NewsArticle />} />
+      <Route path="/campus" element={<Campus />} />
       <Route element={<PortalLayout />}>
         <Route path="/handbook" element={<Handbook />} />
         <Route element={<Protected role="student" />}>

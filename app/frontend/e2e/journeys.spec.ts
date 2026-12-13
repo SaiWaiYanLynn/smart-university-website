@@ -200,6 +200,24 @@ test('the public home page leads to the login page and fits a phone', async ({ p
   await expect(page).toHaveURL(/\/login/)
 })
 
+test('the public site has programs, news and campus pages that fit a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('navigation', { name: 'Public site, short' }).getByRole('link', { name: 'Programs' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Programs' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(9)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.getByRole('navigation', { name: 'Public site, short' }).getByRole('link', { name: 'News' }).click()
+  await page.getByRole('link', { name: 'Final exams begin on 21 December' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Final exams begin on 21 December' })).toBeVisible()
+  await page.getByRole('link', { name: 'All news' }).click()
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6)
+  await page.getByRole('navigation', { name: 'Public site, short' }).getByRole('link', { name: 'Campus' }).click()
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(5)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expect(page.getByText('Thales University is fictional')).toBeVisible()
+})
+
 test('requests: the tabs filter and a row opens the timeline', async ({ page }) => {
   await signIn(page, 'Wai Yan Lynn')
   await page.goto('/requests')
