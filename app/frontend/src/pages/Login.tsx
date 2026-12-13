@@ -1,8 +1,8 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Logo, ThemeButton } from '../components/AppShell'
-import { Banner, Button, Card, DemoLabel, TextField } from '../components/ui'
+import { BackLink, Banner, Button, Card, DemoLabel, TextField } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { User } from '../lib/types'
@@ -57,13 +57,16 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:px-6"><Link to="/"><Logo /></Link><ThemeButton /></div>
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 md:px-6">
+          <BackLink to="/">Back to university site</BackLink>
+          <ThemeButton />
+        </div>
       </header>
       <main className="mx-auto flex max-w-[1120px] flex-col items-center px-4 py-10 md:py-14">
         <Logo subtitle="Student Services" />
         <Card className="mt-6 w-full max-w-[420px] p-6">
           <h1 className="text-heading-24 text-foreground">Log in to your portal</h1>
-          <p className="mt-1 text-body-14 text-muted-foreground">Use the account that the University gave you.</p>
+          <p className="mt-1 text-body-14 text-muted-foreground">Use your university account or <a href="#quick-sign-in" className="text-primary underline underline-offset-2">skip to quick sign-in</a>.</p>
           <form onSubmit={submit} noValidate className="mt-5 space-y-5">
             {error && (
               <Banner tone="error" title="We could not log you in">
@@ -81,11 +84,9 @@ export default function Login() {
         <p className="mt-4 text-body-12 text-muted-foreground">Accounts are created by the University. There is no self-registration.</p>
 
         <Card className="mt-8 w-full max-w-[420px] p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-label-16 text-foreground">Demo accounts</h2>
-            <DemoLabel />
-          </div>
-          <p className="mt-1 text-body-14 text-muted-foreground">This is a prototype. Choose an account to sign in. The demo password is <code className="rounded bg-surface-muted px-1">{DEMO_PASSWORD}</code>.</p>
+          <h2 id="quick-sign-in" className="scroll-mt-6 text-label-16 text-foreground">Quick sign-in</h2>
+          <p className="mt-1 text-body-14 text-muted-foreground">Choose an account to sign in.</p>
+          <div className="mt-3"><DemoLabel /></div>
           <ul className="mt-4 space-y-2">
             {DEMO_ACCOUNTS.map((a) => (
               <li key={a.username}>

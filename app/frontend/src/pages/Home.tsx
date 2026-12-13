@@ -9,6 +9,15 @@ const SERVICES = [
   { icon: CalendarCheck, title: 'Book a study room', text: 'Reserve a room in one conversation. Nothing is booked before you say yes.' },
   { icon: ClipboardList, title: 'Request documents', text: 'Ask for a transcript or certificate in chat and follow every step.' },
 ]
+const CAMPUS = [
+  { image: 'campus-library', title: 'University library', alt: 'Students reading at tables beside tall bookshelves',
+    text: 'Find course readings, research materials, and a quiet place to study.' },
+  { image: 'campus-study-spaces', title: 'Learning Commons', alt: 'Three students working together at a study table',
+    text: 'Meet your group, work on a project, or reserve a study room.' },
+  { image: 'campus-student-life', title: 'Campus life', alt: 'Students talking in a shaded campus courtyard',
+    text: 'Meet classmates and spend time together between classes.' },
+]
+
 const PROGRAMS = [
   ['BSc Information and Communication Technology', 'Undergraduate, 4 years', 'Software, networks and data systems.'],
   ['MSc Data Science', 'Postgraduate, 2 years', 'Machine learning and statistics.'],
@@ -43,10 +52,14 @@ export default function Home() {
               <a href="#programs" className={buttonClass('outline')}>Browse programs</a>
             </div>
           </div>
-          <Card className="space-y-3 p-6">
-            <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-4 py-3 text-body-14 text-primary-foreground">I need a study room for 4 people on Thursday afternoon.</p>
-            <p className="w-fit max-w-[85%] rounded-lg border border-border px-4 py-3 text-body-14 text-foreground">Library Room B2 is free from 13:00 to 15:00. Reply with the name of the room.</p>
-          </Card>
+          <img
+            src="/campus-entrance.webp"
+            alt="The Thales University entrance and tree-lined courtyard"
+            width={1200}
+            height={800}
+            fetchPriority="high"
+            className="aspect-[3/2] w-full rounded-lg border border-border object-cover shadow-sm"
+          />
         </div>
         <div className="border-y border-border bg-surface">
           <dl className={`${wrap} grid grid-cols-2 gap-6 py-10 md:grid-cols-4`}>
@@ -60,6 +73,33 @@ export default function Home() {
               <Card key={title} className="p-6"><span className="grid size-10 place-items-center rounded-md bg-primary-subtle text-primary-subtle-foreground"><Icon aria-hidden className="size-5" /></span>
                 <h3 className="mt-4 text-label-16 text-foreground">{title}</h3><p className="mt-2 text-body-14 text-muted-foreground">{text}</p></Card>
             ))}
+          </div>
+          <Card className="mt-6 grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center lg:gap-8">
+            <div>
+              <h3 className="text-label-16 text-foreground">Example chat</h3>
+              <p className="mt-1 text-body-14 text-muted-foreground">Ask the assistant to find a study room for your group.</p>
+            </div>
+            <div className="min-w-0 space-y-3">
+              <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-4 py-3 text-body-14 text-primary-foreground">I need a study room for 4 people on Thursday afternoon.</p>
+              <p className="w-fit max-w-[85%] rounded-lg border border-border px-4 py-3 text-body-14 text-foreground">Library Room B2 is free from 13:00 to 15:00. Reply with the name of the room.</p>
+            </div>
+          </Card>
+        </section>
+        <section className="border-y border-border bg-surface-muted" aria-labelledby="campus-title">
+          <div className={`${wrap} py-12`}>
+            <h2 id="campus-title" className="text-heading-32 text-foreground">Explore the campus</h2>
+            <div className="mt-6 grid gap-4 md:grid-cols-3">
+              {CAMPUS.map(({ image, title, alt, text }) => (
+                <Card key={image} className="overflow-hidden">
+                  <img src={`/${image}.webp`} alt={alt} width={720} height={480} loading="lazy" decoding="async"
+                    className="aspect-[3/2] w-full object-cover" />
+                  <div className="p-5">
+                    <h3 className="text-label-16 text-foreground">{title}</h3>
+                    <p className="mt-2 text-body-14 text-muted-foreground">{text}</p>
+                  </div>
+                </Card>
+              ))}
+            </div>
           </div>
         </section>
         <section id="programs" className={`${wrap} scroll-mt-20 py-12`} aria-labelledby="programs-title">
@@ -80,7 +120,7 @@ export default function Home() {
           <section aria-labelledby="dates">
             <h2 id="dates" className="text-heading-24 text-foreground">Upcoming dates</h2>
             <ul className="mt-4 space-y-3">
-              {DATES.map(([date, what]) => (<li key={date} className="rounded-lg border border-border bg-surface p-4"><p className="text-label-14 text-primary">{date}</p><p className="text-body-14 text-foreground">{what}</p></li>))}
+              {DATES.map(([date, what]) => (<li key={date} className="card-enter rounded-lg border border-border bg-surface p-4"><p className="text-label-14 text-primary">{date}</p><p className="text-body-14 text-foreground">{what}</p></li>))}
             </ul>
           </section>
         </div>

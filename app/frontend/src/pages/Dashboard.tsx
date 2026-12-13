@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card, ErrorState, LoadingBlock, ResponsiveTable, Skeleton, StatCard, StatusPill, type Tone } from '../components/ui'
 import { api } from '../lib/api'
 import { thb } from '../lib/format'
+import { AssistantLink } from '../components/AssistantPopup'
 import type { Dashboard as DashboardData } from '../lib/types'
 
 export const REQUEST_TONE: Record<string, Tone> = { submitted: 'info', under_review: 'warning', ready: 'success', collected: 'neutral' }
@@ -49,7 +50,7 @@ export default function Dashboard() {
         <div className="flex items-center justify-between px-6 pt-5"><h2 className="text-heading-20 text-foreground">Upcoming bookings</h2><Link to="/bookings" className="text-label-14 text-foreground underline-offset-4 hover:underline">View all</Link></div>
         <div className="p-4">
           {d.bookings.length === 0 ? (
-            <p className="px-2 py-4 text-body-14 text-muted-foreground">You have no upcoming booking. <Link to="/assistant" className="text-primary underline">Ask the assistant to book a room.</Link></p>
+            <p className="px-2 py-4 text-body-14 text-muted-foreground">You have no upcoming booking. <AssistantLink to="/assistant" className="text-primary underline">Ask the assistant to book a room.</AssistantLink></p>
           ) : (
             <ResponsiveTable rows={d.bookings} rowKey={(b) => b.id} columns={[
               { header: 'Room', cell: (b) => <Link to={`/bookings/${b.id}`} className="text-primary underline-offset-4 hover:underline">{b.room}</Link> },

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../lib/api'
@@ -26,11 +26,11 @@ export function Button({ variant = 'primary', size = 'md', className, ...rest }:
 
 /* ---------- Card, stat card, pill ---------- */
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={clsx('rounded-lg border border-border bg-surface shadow-sm', className)}>{children}</section>
+  return <section className={clsx('card-enter rounded-lg border border-border bg-surface shadow-sm', className)}>{children}</section>
 }
 
 export function StatCard({ label, value, note, tone = 'plain', to }: { label: string; value: string; note: string; tone?: 'plain' | 'primary'; to?: string }) {
-  const box = clsx('block rounded-lg border p-6', tone === 'primary' ? 'border-border bg-primary-subtle' : 'border-border bg-surface')
+  const box = clsx('card-enter block rounded-lg border p-6', tone === 'primary' ? 'border-border bg-primary-subtle' : 'border-border bg-surface')
   const content = (
     <>
       <p className="text-body-12 text-muted-foreground">{label}</p>
@@ -38,7 +38,7 @@ export function StatCard({ label, value, note, tone = 'plain', to }: { label: st
       <p className="mt-1 text-body-14 text-muted-foreground">{note}</p>
     </>
   )
-  return to ? <Link to={to} className={clsx(box, 'transition-colors hover:border-primary')}>{content}</Link> : <div className={box}>{content}</div>
+  return to ? <Link to={to} className={clsx(box, 'card-interactive hover:border-primary')}>{content}</Link> : <div className={box}>{content}</div>
 }
 
 export type Tone = 'success' | 'warning' | 'info' | 'neutral' | 'destructive'
@@ -153,6 +153,15 @@ export function Dialog({ open, title, onClose, children, actions }: { open: bool
 }
 
 /* ---------- Page parts ---------- */
+export function BackLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className={buttonClass('ghost')}>
+      <ArrowLeft className="size-4 shrink-0" aria-hidden />
+      {children}
+    </Link>
+  )
+}
+
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -190,7 +199,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-border-strong bg-surface p-8 text-center">
+    <div className="card-enter rounded-lg border border-dashed border-border-strong bg-surface p-8 text-center">
       <p className="text-label-16 text-foreground">{title}</p>
       {children && <div className="mt-1 text-body-14 text-muted-foreground">{children}</div>}
     </div>
@@ -203,7 +212,7 @@ export function DemoLabel() {
 
 /* ---------- Tables ---------- */
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm"><table className="w-full border-collapse text-left">{children}</table></div>
+  return <div className="card-enter overflow-x-auto rounded-lg border border-border bg-surface shadow-sm"><table className="w-full border-collapse text-left">{children}</table></div>
 }
 export const Th = ({ children }: { children?: ReactNode }) => <th scope="col" className="bg-surface-muted px-4 py-3 text-overline-12 text-muted-foreground">{children}</th>
 export const Td = ({ children, className }: { children?: ReactNode; className?: string }) => <td className={clsx('border-t border-border px-4 py-3 text-body-14 text-foreground', className)}>{children}</td>
@@ -229,7 +238,7 @@ export function ResponsiveTable<T>({ columns, rows, rowKey, onRowClick }: { colu
       </div>
       <ul className="space-y-3 md:hidden">
         {rows.map((r) => (
-          <li key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className="rounded-lg border border-border bg-surface p-4 shadow-sm">
+          <li key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={clsx('card-enter rounded-lg border border-border bg-surface p-4 shadow-sm', onRowClick && 'card-interactive')}>
             <div className="text-label-14 text-foreground">{first.cell(r)}</div>
             <dl className="mt-3 space-y-2">
               {rest.map((c) => (
