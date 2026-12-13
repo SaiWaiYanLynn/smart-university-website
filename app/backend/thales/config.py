@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     assistant_mode: str = 'auto'  # auto, live or scripted
     model_daily_cap: int = 40  # live model calls for each day. Above it, a scripted answer is used. The free tier allows 50.
     allow_reset: bool = True  # a public address sets it to false, so a stranger cannot wipe the sample data
+    reset_key: str = ''  # with allow_reset false, a reset still works for a caller that sends this secret in the header X-Reset-Key
     frontend_dir: str = ''  # the built website. A container serves it from the same address as the API.
     # Chatwoot, the gateway of LINE and Telegram. All four stay empty on a laptop, and then the channels are off.
     chatwoot_url: str = ''

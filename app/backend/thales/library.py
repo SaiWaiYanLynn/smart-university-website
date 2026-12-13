@@ -2,7 +2,7 @@
 import re
 from datetime import timedelta
 
-from .common import audit, day_label, parse
+from .common import audit, day_label, notify, parse
 from .config import now
 from .db import iso
 
@@ -76,6 +76,5 @@ def renew(con, user, loan_id: int) -> tuple[bool, str]:
     due = parse(r['due_date'] + 'T00:00:00') + timedelta(days=LOAN_DAYS)
     con.execute('UPDATE loans SET due_date = ?, renewals = renewals + 1 WHERE id = ?', (due.strftime('%Y-%m-%d'), loan_id))
     audit(con, user, 'loan.renew', f'loan {loan_id}', f"{r['title']}, new due date {due.strftime('%Y-%m-%d')}")
-    con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
-                (user['id'], 'Loan renewed', f"{r['title']} is now due on {day_label(due)}.", iso(now())))
+    notify(con, user['id'], 'Loan renewed', f"{r['title']} is now due on {day_label(due)}.", '/library')
     return True, f"{r['title']} is now due on {day_label(due)} {due.year}."

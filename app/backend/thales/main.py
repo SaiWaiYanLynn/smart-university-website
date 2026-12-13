@@ -1,3 +1,4 @@
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -59,9 +60,9 @@ def health():
 
 
 @app.post('/api/demo/reset')
-def reset():
+def reset(x_reset_key: str | None = Header(default=None)):
     """Puts all sample data back to its start. Used before a demonstration and by the tests."""
-    if not settings.allow_reset:
+    if not settings.allow_reset and not (settings.reset_key and secrets.compare_digest(x_reset_key or '', settings.reset_key)):
         raise HTTPException(403, 'A reset is not allowed on this server.')
     db.init(reset=True)
     auth.reset_state()

@@ -49,6 +49,12 @@ A student links a chat account with a one-time code: Profile, Get a code, then s
 `app/Dockerfile` builds the website and the API into one image that listens on port 8000. Mount a volume on `/data`, which holds the database and the uploaded photos. On a public address set `THALES_ALLOW_RESET=false`.
 The model has a daily cap (`THALES_MODEL_DAILY_CAP`, default 40), so a stranger cannot use up the free quota. Above it a scripted answer is used.
 
+## Before a demonstration
+
+Run `app/reset-demo.sh`. It puts the sample data and the demo clock back to Tuesday 15 December 2026, 09:00, and it keeps the LINE and Telegram links. On a laptop `POST /api/demo/reset` does the same.
+A public server refuses a reset unless the call carries the secret of the server. Set `THALES_RESET_KEY` in the settings of the app, and write the same value and `THALES_URL` in `~/Desktop/thales-secrets.env`, which the script reads. The script never prints the key.
+In the portal, a notification opens the page that it is about. The chat has a New chat button and quick questions, and staff see an alert when a payment slip arrives.
+
 ## The three journeys
 
 | Journey | Steps |

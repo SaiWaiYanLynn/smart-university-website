@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS loans (
 );
 CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id),
-  title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0
+  title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0, link TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS conversations (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
@@ -138,12 +138,15 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     """Resets all data to the sample data."""
     start = start or datetime.fromisoformat(settings.demo_start)
     day0 = start.replace(hour=0, minute=0, second=0, microsecond=0)
+    kept_links = con.execute('SELECT user_id, channel, external_id, chatwoot_conversation_id, linked_at FROM channel_links').fetchall()  # a reset keeps LINE and Telegram linked
     for t in ('link_codes', 'channel_links', 'loans', 'books', 'pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
               'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
     con.executemany('INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?)', USERS)
     con.executemany('INSERT INTO rooms VALUES (?,?,?,?)', ROOMS)
+    for link in kept_links:
+        con.execute('INSERT INTO channel_links (user_id, channel, external_id, chatwoot_conversation_id, linked_at) VALUES (?,?,?,?,?)', tuple(link))
     for room_id, _n, _c, _p in ROOMS:
         for d in (d for d in range(SLOT_DAYS) if (day0 + timedelta(days=d)).weekday() < 5):
             for h in SLOT_HOURS[room_id]:
@@ -180,7 +183,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     notes = [('Your request is under review', 'REQ-2026-0481 is under review at the Registrar.', start, 0),
              ('Request submitted', 'REQ-2026-0481, official transcript, 2 copies.', day0 - timedelta(days=1) + timedelta(hours=14, minutes=31), 1)]
     for title, body, at, read in notes:
-        con.execute('INSERT INTO notifications (user_id, title, body, created_at, read) VALUES (?,?,?,?,?)', ('u_wyl', title, body, iso(at), read))
+        con.execute('INSERT INTO notifications (user_id, title, body, created_at, read, link) VALUES (?,?,?,?,?,?)', ('u_wyl', title, body, iso(at), read, '/requests/REQ-2026-0481'))
     # Each request: id, student, type, copies, delivery, fee, channel, and the states it reached as (state, days before today, hour, minute).
     desk = 'Collect at the Registrar'
     reqs = [('REQ-2026-0481', 'u_wyl', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',
@@ -205,12 +208,22 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
 
 
-SCHEMA_VERSION = 9  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+SCHEMA_VERSION = 10  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.
+
+
+# A change that only adds a column keeps the data. Every other change rebuilds the database from the sample data.
+MIGRATIONS = {9: ["ALTER TABLE notifications ADD COLUMN link TEXT NOT NULL DEFAULT ''"]}
 
 
 def init(reset: bool = False) -> None:
     with db() as con:
-        if con.execute('PRAGMA user_version').fetchone()[0] != SCHEMA_VERSION:
+        version = con.execute('PRAGMA user_version').fetchone()[0]
+        if version in MIGRATIONS and version + 1 == SCHEMA_VERSION and con.execute("SELECT 1 FROM sqlite_master WHERE name = 'notifications'").fetchone():
+            for sql in MIGRATIONS[version]:
+                con.execute(sql)
+            con.execute(f'PRAGMA user_version = {SCHEMA_VERSION}')
+            version = SCHEMA_VERSION
+        if version != SCHEMA_VERSION:
             con.execute('PRAGMA foreign_keys = OFF')
             for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
                 con.execute(f'DROP TABLE IF EXISTS {name}')

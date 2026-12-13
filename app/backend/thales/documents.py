@@ -1,5 +1,5 @@
 """Document requests: the kinds, the four states and the one place that changes them."""
-from .common import audit
+from .common import audit, notify
 from .config import now
 from .db import iso
 
@@ -30,7 +30,7 @@ def create(con, user, key: str, copies: int) -> str:
     con.execute('INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?)',
                 (rid, user['id'], name, at, 'submitted', copies, 'Collect at the Registrar', fee_label(key, copies), 'Web assistant'))
     con.execute('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', (rid, 'submitted', at))
-    con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)', (user['id'], 'Request submitted', f'{rid}, {name}.', at))
+    notify(con, user['id'], 'Request submitted', f'{rid}, {name}.', f'/requests/{rid}', at)
     audit(con, user, 'request.create', rid, name)
     return rid
 
@@ -42,8 +42,7 @@ def advance(con, staff, request) -> str:
     con.execute('UPDATE requests SET status = ? WHERE id = ?', (state, request['id']))
     con.execute('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', (request['id'], state, at))
     head, body = NOTICE[state]
-    con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
-                (request['user_id'], head, body.format(id=request['id'], type=request['type']), at))
+    notify(con, request['user_id'], head, body.format(id=request['id'], type=request['type']), f"/requests/{request['id']}", at)
     audit(con, staff, 'request.state', request['id'], f'{STATUS_LABEL[request["status"]]} to {STATUS_LABEL[state]}')
     return state
 

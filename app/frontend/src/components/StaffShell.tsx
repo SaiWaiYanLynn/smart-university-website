@@ -1,10 +1,11 @@
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardList, LogOut, Menu, MessageCircle, MessagesSquare, ScrollText, UserRound, X } from 'lucide-react'
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Bell, ClipboardList, LogOut, Menu, MessageCircle, MessagesSquare, ScrollText, UserRound, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import type { QueueItem } from '../lib/types'
 import { Logo, ThemeButton } from './AppShell'
 
 const itemClass = ({ isActive }: { isActive: boolean }) =>
@@ -14,7 +15,17 @@ export function StaffShell() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: unknown[]; waiting_chats: number }>('/staff/queue'), refetchInterval: 5000 })
+  const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: QueueItem[]; waiting_chats: number }>('/staff/queue'), refetchInterval: 5000 })
+  // A chat that starts to wait for staff shows an alert, so nobody has to watch the queue.
+  const [alert, setAlert] = useState<QueueItem | null>(null)
+  const known = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!q.data) return
+    const waiting = q.data.items.filter((i) => i.kind === 'chat' && i.state === 'Waiting for staff')
+    const fresh = known.current ? waiting.find((i) => !known.current!.has(String(i.id))) : undefined
+    known.current = new Set(waiting.map((i) => String(i.id)))
+    if (fresh) setAlert(fresh)
+  }, [q.data])
   const waiting = q.data?.waiting_chats ?? 0
   const total = q.data?.items.length ?? 0
   const nav = (
@@ -50,7 +61,17 @@ export function StaffShell() {
         <button type="button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center rounded-md hover:bg-surface-muted">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
       </header>
       {open && <div className="space-y-4 border-b border-border bg-surface p-4 md:hidden">{nav}{account}</div>}
-      <main className="min-w-0 px-4 py-6 md:px-8 md:py-8"><Outlet /></main>
+      <main className="min-w-0 px-4 py-6 md:px-8 md:py-8">
+        {alert && (
+          <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-warning bg-warning-subtle p-4 text-warning-subtle-foreground">
+            <Bell aria-hidden className="size-5 shrink-0" />
+            <p className="min-w-0 flex-1 text-label-14">New chat waits for staff: {alert.title}</p>
+            <Link to={`/staff/conversations/${alert.id}`} onClick={() => setAlert(null)} className="text-label-14 underline underline-offset-2">Open the chat</Link>
+            <button type="button" aria-label="Dismiss the alert" onClick={() => setAlert(null)} className="rounded-md p-1 hover:bg-warning/20"><X className="size-4" /></button>
+          </div>
+        )}
+        <Outlet />
+      </main>
     </div>
   )
 }

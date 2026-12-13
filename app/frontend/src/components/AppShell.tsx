@@ -66,9 +66,10 @@ export function StudentShell() {
               <Bell className="size-5" />
               {hasUnread && <span aria-hidden className="absolute right-2.5 top-2.5 size-2 rounded-full bg-primary" />}
             </Link>
-            <Link to="/profile" aria-label="Your profile" className="hidden items-center gap-2 rounded-md p-1 hover:bg-surface-muted md:flex">
+            <Link to="/profile" className="hidden items-center gap-2 rounded-md p-1 hover:bg-surface-muted md:flex">
               <span aria-hidden className="grid size-8 place-items-center rounded-full bg-primary-subtle text-label-12 text-primary-subtle-foreground">{user?.initials}</span>
-              <span className="text-label-14 text-foreground xl:hidden 2xl:inline">{user?.name}</span>
+              <span className="text-label-14 text-foreground xl:sr-only 2xl:not-sr-only">{user?.name}</span>
+              <span className="sr-only">, your profile</span>
             </Link>
             <button type="button" className={clsx(buttonClass('ghost', 'sm'), 'max-md:hidden')} onClick={async () => { await signOut(); navigate('/login') }}>Log out</button>
             <button type="button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center rounded-md hover:bg-surface-muted xl:hidden">

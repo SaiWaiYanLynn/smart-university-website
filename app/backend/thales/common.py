@@ -32,5 +32,10 @@ def audit(con, actor, action: str, target: str, detail: str) -> None:
                 (iso(now()), actor['id'], actor['name'], action, target, detail))
 
 
+def notify(con, user_id: str, title: str, body: str, link: str = '', at: str | None = None) -> None:
+    """Writes one notification. The link is the page of the portal that the notification opens."""
+    con.execute('INSERT INTO notifications (user_id, title, body, created_at, link) VALUES (?,?,?,?,?)', (user_id, title, body, at or iso(now()), link))
+
+
 def dumps(obj) -> str:
     return json.dumps(obj, ensure_ascii=False)

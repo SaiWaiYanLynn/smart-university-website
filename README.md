@@ -50,18 +50,21 @@ One supervisor agent routes each task to one of four specialist agents: Knowledg
 
 ## Project status
 
-The midterm needs no code, so the current work is design.
+The working prototype is in [app](app). It is a React website and a Python API with sample data about the fictional Thales University.
 
-- Done: the problem statement, the 17-university survey and the architecture and data diagrams.
-- Done: a clickable Figma prototype of 270 frames in 12 stories, and the midterm slides.
-- Next: the Project Proposal, then the build. The build starts with the Docker Compose stack, the schema, the Keycloak setup and the model test.
+- Works end to end: booking a study room, sending a payment slip, a fee reminder, and a document request from chat to collected.
+- Also works: a timetable, grades, library loans with renewal, a room booking page, the Student Handbook with sources, and a staff console with an audit log.
+- Channels: the same assistant answers on LINE and Telegram through Chatwoot, when a Chatwoot server is connected. A student links a chat account with a one-time code.
+- Checks: 104 backend tests, 4 component tests and 22 browser tests pass.
+- Next: usability tests with three new people, the final screenshots, and the report update.
 
-There is no code to run yet. We add a "how to run" section with the first service.
+To run it, read [app/README.md](app/README.md). The prototype uses SQLite and a mock sign-in. PostgreSQL and Keycloak stay in the design for Project II.
 
 ## Folder map
 
 | Folder | Content |
 |---|---|
+| [app](app) | The working prototype: website, API, tests and a Dockerfile |
 | [docs/submitted](docs/submitted) | The documents the instructor received |
 | [docs/working](docs/working) | The current feasibility report, version 3, and older drafts |
 | [design/diagrams](design/diagrams) | Architecture, entity relationship, supervisor flow, state and use case diagrams |

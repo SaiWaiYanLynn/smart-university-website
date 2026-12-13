@@ -210,7 +210,16 @@ def notifications(user=Depends(student)):
     with db() as con:
         rows = con.execute('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC', (user['id'],)).fetchall()
     return {'items': [{'id': r['id'], 'title': r['title'], 'body': r['body'], 'at': iso(parse(r['created_at'])), 'when': day_label(parse(r['created_at'])) + ', ' + parse(r['created_at']).strftime('%H:%M'),
-                       'read': bool(r['read'])} for r in rows], 'unread': sum(1 for r in rows if not r['read'])}
+                       'read': bool(r['read']), 'link': r['link']} for r in rows], 'unread': sum(1 for r in rows if not r['read'])}
+
+
+@router.post('/notifications/{notification_id}/read')
+def read_one(notification_id: int, user=Depends(student)):
+    with db() as con:
+        done = con.execute('UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?', (notification_id, user['id'])).rowcount
+    if not done:
+        raise HTTPException(404, 'This notification does not exist, or it is not yours.')
+    return {'ok': True}
 
 
 @router.post('/notifications/read-all')

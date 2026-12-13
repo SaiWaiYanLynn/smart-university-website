@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, DemoLabel } from '../components/ui'
+import { Banner, Button, DemoLabel, Dialog } from '../components/ui'
 import { api, ApiError, dropSession, tokenStore } from '../lib/api'
 import type { ChatMessage, Thread } from '../lib/types'
 
+const QUICK = ['How much do I owe?', 'What class do I have next?', 'Show my requests', 'Help']
 const SUGGESTIONS = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'What documents do I need for my visa renewal?', 'I need 2 copies of my transcript', 'What class do I have next?']
 
 async function upload(file: File): Promise<number> {
@@ -22,6 +23,7 @@ export default function Assistant() {
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<ChatMessage | null>(null)
+  const [confirmNew, setConfirmNew] = useState(false)
   const q = useQuery({
     queryKey: ['assistant'],
     queryFn: () => api<Thread>('/assistant'),
@@ -34,7 +36,7 @@ export default function Assistant() {
     },
     onMutate: ({ text, file }) => {
       setError(null)
-      setDraft({ id: -1, sender: 'user', sender_name: null, body: text || 'Here is my payment slip.', at: '', time: '', day: q.data?.messages.at(-1)?.day ?? '', file: null, trace: null, mode: null, pending: false, kind: null })
+      setDraft({ id: -1, sender: 'user', sender_name: null, body: text || 'Here is my payment slip.', at: '', time: '', day: q.data?.messages.at(-1)?.day ?? '', file: null, trace: null, mode: null, pending: false, kind: null, channel: 'web' })
       return { file }
     },
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['assistant'] }); await qc.invalidateQueries({ queryKey: ['fees'] }); await qc.invalidateQueries({ queryKey: ['notifications'] }) },
@@ -42,6 +44,10 @@ export default function Assistant() {
     onSettled: () => setDraft(null),
   })
 
+  const newChat = useMutation({
+    mutationFn: () => api('/assistant/reset', { method: 'POST' }),
+    onSettled: async () => { setConfirmNew(false); await qc.invalidateQueries({ queryKey: ['assistant'] }) },
+  })
   const t = q.data
   const messages = [...(t?.messages ?? []), ...(draft ? [draft] : [])]
   const paused = t && t.conversation.owner !== 'assistant'
@@ -56,7 +62,7 @@ export default function Assistant() {
         <section aria-label="Chat with the assistant" className="flex min-h-[560px] flex-col rounded-lg border border-border bg-surface shadow-sm lg:h-[calc(100vh-190px)]">
           <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 md:px-6">
             <div><p className="text-label-16 text-foreground">Thales Assistant</p><p className="text-body-12 text-muted-foreground">Answers come from the University's own records and rules.</p></div>
-            <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-label-12 text-primary-subtle-foreground">Assistant</span>
+            <Button variant="outline" size="sm" className="whitespace-nowrap" disabled={!t || t.messages.length === 0 || Boolean(paused)} onClick={() => setConfirmNew(true)}>New chat</Button>
           </header>
           {q.isError ? (
             <div className="p-6"><Banner tone="error" title="We could not load the chat"><p>{q.error instanceof ApiError ? q.error.message : 'Try again.'}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => void q.refetch()}>Try again</Button></Banner></div>
@@ -71,6 +77,11 @@ export default function Assistant() {
               </div>} />
           )}
           {error && <div className="px-4 pb-2"><Banner tone="error" title="The message was not sent"><p>{error}</p></Banner></div>}
+          {t && t.messages.length > 0 && !paused && (
+            <div role="group" aria-label="Quick questions" className="flex gap-2 overflow-x-auto px-4 pb-2">
+              {QUICK.map((s) => <button key={s} type="button" disabled={send.isPending} onClick={() => send.mutate({ text: s, file: null })} className="shrink-0 rounded-full border border-border-strong px-3 py-1 text-body-12 text-foreground hover:bg-surface-muted disabled:opacity-50">{s}</button>)}
+            </div>
+          )}
           {paused && (
             <div className="px-4 pb-2"><Banner tone="info" title={t.conversation.owner === 'staff' ? `${t.conversation.staff_name ?? 'A staff member'} is handling this conversation` : 'Your slip is waiting for Student Services'}>
               <p>The assistant is paused. Write here and a staff member reads it. This chat updates by itself.</p></Banner></div>
@@ -83,6 +94,13 @@ export default function Assistant() {
           <p className="text-body-12 text-muted-foreground">Every change asks for your yes first. <Link to="/bookings" className="text-primary underline">My bookings</Link> shows the result.</p>
         </aside>
       </div>
+      <Dialog open={confirmNew} title="Start a new chat?" onClose={() => setConfirmNew(false)}
+        actions={<>
+          <Button variant="outline" data-autofocus onClick={() => setConfirmNew(false)}>Keep this chat</Button>
+          <Button disabled={newChat.isPending} onClick={() => newChat.mutate()}>Start new chat</Button>
+        </>}>
+        <p>The messages of this chat are removed. That includes messages from LINE and Telegram. Your bookings, requests and payments stay as they are.</p>
+      </Dialog>
     </div>
   )
 }

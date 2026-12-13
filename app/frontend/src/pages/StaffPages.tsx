@@ -164,7 +164,7 @@ export function StaffAssistant() {
     onSettled: () => setDraft(null),
   })
   const t = q.data
-  const messages = [...(t?.messages ?? []), ...(draft ? [{ id: -1, sender: 'user' as const, sender_name: null, body: draft, at: '', time: '', day: t?.messages.at(-1)?.day ?? '', file: null, trace: null, mode: null, pending: false, kind: null }] : [])]
+  const messages = [...(t?.messages ?? []), ...(draft ? [{ id: -1, sender: 'user' as const, sender_name: null, body: draft, at: '', time: '', day: t?.messages.at(-1)?.day ?? '', file: null, trace: null, mode: null, pending: false, kind: null, channel: 'web' }] : [])]
   const trace = [...(t?.messages ?? [])].reverse().find((m) => m.sender === 'assistant' && m.trace)?.trace
   return (
     <div>

@@ -10,7 +10,7 @@ from datetime import datetime
 
 from . import tools as T
 from .brains import BrainUnavailable, Context, LiveBrain, Reply, ScriptedBrain, ToolCall
-from .common import audit, parse
+from .common import audit, notify, parse
 from .config import now, settings
 from .db import iso, tx
 
@@ -97,8 +97,7 @@ def hand_slip_to_staff(con, conv, user, file_id: int) -> None:
             T.step('Request', 'Did not read the photo. A person checks every slip'),
             T.step('Audit', 'Logged the handoff with your student ID')])
         add_message(con, conv['id'], 'system', None, PAUSED)
-        con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
-                    (user['id'], 'Payment slip received', 'A staff member is checking your slip. You get a message when it is done.', iso(now())))
+        notify(con, user['id'], 'Payment slip received', 'A staff member is checking your slip. You get a message when it is done.', '/fees')
         audit(con, user, 'slip.received', f"conversation {conv['id']}", f'File {file_id}. Not read by the assistant')
 
 

@@ -115,6 +115,7 @@ export interface NotificationItem {
   at: string
   when: string
   read: boolean
+  link: string
 }
 
 export interface TraceStep {
@@ -136,6 +137,7 @@ export interface ChatMessage {
   pending: boolean
   kind: string | null
   source?: string | null
+  channel?: string
 }
 
 export interface ConversationState {

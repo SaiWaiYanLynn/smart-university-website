@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from . import academics, documents, handbook, library
-from .common import audit, day_label, long_day, parse
+from .common import audit, day_label, long_day, notify, parse
 from .config import now
 from .db import iso, tx
 
@@ -168,8 +168,7 @@ def apply_booking(con, user, args):
         cur = con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at, channel) VALUES (?,?,?,?,?)',
                           (slot['id'], user['id'], args['people'], iso(now()), args.get('channel') or 'in the assistant chat'))
         audit(con, user, 'booking.create', f'booking {cur.lastrowid}', f"{slot['room_name']} {slot['start_at']} for {args['people']} people")
-        con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
-                    (user['id'], 'Room booking confirmed', f"{slot['room_name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}.", iso(now())))
+        notify(con, user['id'], 'Room booking confirmed', f"{slot['room_name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}.", f'/bookings/{cur.lastrowid}')
     return Outcome(f"Booked. {slot['room_name']}, {long_day(s)}, {s.strftime('%H:%M')} to {e.strftime('%H:%M')}. You find it in My bookings.",
                    [step('Booking', 'Wrote the booking in one transaction'), step('Audit', 'Logged the change with your student ID')], {'booking_id': cur.lastrowid})
 
@@ -274,8 +273,7 @@ def apply_record_payment(con, user, args):
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (ch['id'], ch['amount'], user['id'], iso(now())))
         con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (ch['id'],))
         audit(con, user, 'payment.record', f"charge {ch['id']}", f"{ch['name']} {ch['student_no']} {ch['amount']} THB")
-        con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)',
-                    (ch['user_id'], 'Payment recorded', f"Student Services recorded your payment of {ch['amount']:,} THB. Your balance is 0 THB.", iso(now())))
+        notify(con, ch['user_id'], 'Payment recorded', f"Student Services recorded your payment of {ch['amount']:,} THB. Your balance is 0 THB.", '/fees')
     t = now().strftime('%H:%M')
     return Outcome(f"Done. A payment of {ch['amount']:,} THB is recorded for {ch['name']}, {ch['student_no']}. The balance is 0 THB. The audit log has your name and the time {t}.",
                    [step('Request', 'Wrote the payment record and set the balance to 0 THB in one transaction'), step('Records', 'Read the balance again: 0 THB'), step('Audit', 'Logged the change with your staff ID')])
@@ -339,7 +337,7 @@ def apply_send_reminders(con, user, args):
             conv = conversation_of(con, ch['user_id'])
             con.execute("INSERT INTO messages (conversation_id, sender, sender_name, body, data, created_at) VALUES (?,?,?,?,?,?)",
                         (conv, 'assistant', 'Student Services', text, json.dumps({'kind': 'reminder'}), iso(now())))
-            con.execute('INSERT INTO notifications (user_id, title, body, created_at) VALUES (?,?,?,?)', (ch['user_id'], 'Tuition fee reminder', text, iso(now())))
+            notify(con, ch['user_id'], 'Tuition fee reminder', text, '/fees')
             audit(con, user, 'reminder.send', f"student {ch['student_no']}", f"Tuition fee reminder, {ch['amount']} THB")
             push(con, ch['user_id'], text)
             sent.append(ch['name'])
