@@ -53,7 +53,7 @@ export default function Home() {
             </div>
           </div>
           <img
-            src="/campus-entrance.webp"
+            src="/campus-entrance-hero.webp"
             alt="The Thales University entrance and tree-lined courtyard"
             width={1200}
             height={800}

@@ -87,4 +87,6 @@ if _site and _site.is_dir():
         file = (_site / path).resolve()
         if path and file.is_file() and _site.resolve() in file.parents:
             return FileResponse(file)
+        if Path(path).suffix:
+            raise HTTPException(404, 'This file does not exist.')
         return FileResponse(_site / 'index.html')
