@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { RequestView } from '../components/RequestView'
 import { Banner, Button, Card, Dialog, ErrorState, LoadingBlock, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
@@ -21,8 +21,7 @@ export default function StaffRequest() {
   const r = q.data
   return (
     <div>
-      <p className="text-body-14 text-muted-foreground"><Link to="/staff/queue" className="hover:underline">Queue</Link> / {r.id}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="text-heading-24 text-foreground">{r.type}</h1><StatusPill tone={REQUEST_TONE[r.status] ?? 'neutral'}>{r.status_label}</StatusPill></div>
+      <div className="flex flex-wrap items-center gap-3"><h1 className="text-heading-24 text-foreground">{r.type}</h1><StatusPill tone={REQUEST_TONE[r.status] ?? 'neutral'}>{r.status_label}</StatusPill></div>
       <RequestView r={r} who={r.student} extra={[['Student', `${r.student}, ${r.student_no}`]]} aside={
         <Card className="p-4">
           {advance.isError && <Banner tone="error" title="Nothing was changed" className="mb-3"><p>{advance.error instanceof ApiError ? advance.error.message : 'Try again.'}</p></Banner>}

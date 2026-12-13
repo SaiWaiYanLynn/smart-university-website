@@ -17,10 +17,10 @@ async function say(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click()
 }
 
-// Wait for the new page. The router keeps the old page for a moment, and a fast test would type into it.
+// The launcher opens the chat over the current page.
 async function openAssistant(staff: Page) {
   await staff.getByRole('navigation', { name: 'Staff console' }).getByRole('link', { name: 'Ask the assistant' }).click()
-  await expect(staff.getByRole('heading', { name: 'Ask the assistant' })).toBeVisible()
+  await expect(staff.getByRole('dialog', { name: 'Ask the assistant' })).toBeVisible()
 }
 
 async function newUser(browser: Browser, name: string) {
@@ -34,15 +34,25 @@ test('S4: a student books a study room and cancels it', async ({ page }) => {
   await signIn(page, 'Wai Yan Lynn')
   await expect(page.getByRole('heading', { name: /Good morning, Wai Yan Lynn/ })).toBeVisible()
   await page.getByRole('link', { name: 'Ask assistant' }).click()
+  const assistant = page.getByRole('dialog', { name: 'Ask the assistant' })
+  await expect(assistant).toBeVisible()
+  await expect(page).toHaveURL(/\/dashboard$/)
   await say(page, 'I need a study room for my group on Thursday afternoon')
   await expect(page.getByText('How many people? Reply with a number.')).toBeVisible()
   await say(page, '6 people')
   await expect(page.getByText('Reply with the name of the room.')).toBeVisible()
   await say(page, 'Library Room B2')
   await expect(page.getByText('Reply yes to confirm.')).toBeVisible()
-  await expect(page.getByText('Held no slot until you say yes')).toBeVisible()
   await say(page, 'yes')
-  await expect(page.getByText(/^Booked\. Library Room B2/)).toBeVisible()
+  await expect(assistant.getByText(/^Booked\. Library Room B2/)).toBeVisible()
+  await assistant.getByRole('button', { name: 'Close assistant' }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole('link', { name: 'Library Room B2', exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Ask assistant' }).click()
+  await assistant.getByRole('link', { name: 'Open full assistant page' }).click()
+  await expect(assistant).toBeHidden()
+  await expect(page).toHaveURL(/\/assistant$/)
   await expect(page.getByText('Logged the change with your student ID')).toBeVisible()
 
   await page.getByRole('link', { name: 'My bookings', exact: true }).first().click()
@@ -100,6 +110,7 @@ test('S1: a payment slip goes from the student to the record', async ({ page, br
   await expect(staff.getByText('Reply yes to do it.')).toBeVisible()
   await say(staff, 'yes')
   await expect(staff.getByText(/A payment of 12,500 THB is recorded for Wai Yan Lynn/)).toBeVisible()
+  await staff.getByRole('link', { name: 'Open full assistant page' }).click()
   await expect(staff.getByText('Logged the change with your staff ID')).toBeVisible()
 
   await page.getByRole('link', { name: 'Fees', exact: true }).click()
