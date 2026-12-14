@@ -16,7 +16,7 @@ const VARIANTS: Record<Variant, string> = {
 export const buttonClass = (variant: Variant = 'primary', size: 'md' | 'sm' = 'md') =>
   clsx(
     'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:opacity-50',
-    size === 'md' ? 'min-h-10 px-4 text-label-14' : 'min-h-8 px-3 text-label-12',
+    size === 'md' ? 'min-h-10 px-4 text-label-14 pointer-coarse:min-h-11' : 'min-h-8 px-3 text-label-12 pointer-coarse:min-h-11',
     VARIANTS[variant],
   )
 

@@ -96,3 +96,12 @@ body { margin: 0; min-height: 100vh; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* Fitts's law: on a touch screen every control gets a target of at least 44 by 44 px (Apple HIG, WCAG 2.5.5).
+   Links inside running text keep their size, because the rule only reaches navigation, footers and icon links. */
+@media (pointer: coarse) {
+  button, select, summary, input:not([type='checkbox']):not([type='radio']):not([type='file']) { min-height: 44px; }
+  button:has(> svg:only-child), a[aria-label]:has(> svg) { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  nav a, footer a, header a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  a[href^='#main'] { min-height: 0; }
+}

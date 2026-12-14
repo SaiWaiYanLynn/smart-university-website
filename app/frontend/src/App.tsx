@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AssistantPopup } from './components/AssistantPopup'
 import { StudentShell } from './components/AppShell'
@@ -7,29 +7,32 @@ import { BackLink } from './components/ui'
 import { useAuth } from './lib/auth'
 import type { Role } from './lib/types'
 import Assistant from './pages/Assistant'
-import BookingDetail from './pages/BookingDetail'
-import Bookings from './pages/Bookings'
 import Dashboard from './pages/Dashboard'
-import Fees from './pages/Fees'
-import Handbook from './pages/Handbook'
 import Home from './pages/Home'
-import Library from './pages/Library'
-import Admissions from './pages/Admissions'
-import Calendar from './pages/Calendar'
-import Campus from './pages/Campus'
-import Contact from './pages/Contact'
 import Login, { homeFor } from './pages/Login'
-import { NewsArticle, NewsList } from './pages/News'
-import Programs from './pages/Programs'
-import NewBooking from './pages/NewBooking'
 import NotFound from './pages/NotFound'
-import Notifications from './pages/Notifications'
-import Profile from './pages/Profile'
-import RequestDetail from './pages/RequestDetail'
-import Requests from './pages/Requests'
-import StaffRequest from './pages/StaffRequest'
-import Studies from './pages/Studies'
 import { AuditLog, ConversationDetail, Conversations, Queue, StaffAssistant } from './pages/StaffPages'
+
+// Doherty threshold and a small first download: only the pages a visitor lands on first load at once. The rest load when the visitor opens them.
+const BookingDetail = lazy(() => import('./pages/BookingDetail'))
+const Bookings = lazy(() => import('./pages/Bookings'))
+const Fees = lazy(() => import('./pages/Fees'))
+const Handbook = lazy(() => import('./pages/Handbook'))
+const Library = lazy(() => import('./pages/Library'))
+const Admissions = lazy(() => import('./pages/Admissions'))
+const Calendar = lazy(() => import('./pages/Calendar'))
+const Campus = lazy(() => import('./pages/Campus'))
+const Contact = lazy(() => import('./pages/Contact'))
+const Programs = lazy(() => import('./pages/Programs'))
+const NewBooking = lazy(() => import('./pages/NewBooking'))
+const Profile = lazy(() => import('./pages/Profile'))
+const RequestDetail = lazy(() => import('./pages/RequestDetail'))
+const Requests = lazy(() => import('./pages/Requests'))
+const StaffRequest = lazy(() => import('./pages/StaffRequest'))
+const Studies = lazy(() => import('./pages/Studies'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const NewsList = lazy(() => import('./pages/News').then((m) => ({ default: m.NewsList })))
+const NewsArticle = lazy(() => import('./pages/News').then((m) => ({ default: m.NewsArticle })))
 
 function PortalLayout() {
   const { user, loading } = useAuth()
@@ -96,6 +99,7 @@ export default function App() {
   return (
     <>
     <TitleSync />
+    <Suspense fallback={<p role="status" className="p-8 text-body-14 text-muted-foreground">Loading</p>}>
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/login" element={<Login />} />
@@ -143,6 +147,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
     </>
   )
 }
