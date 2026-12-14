@@ -97,9 +97,9 @@ USERS = [
     ('u_st', 'David T.', 'staff', 'david.t@thales.example', 'thales', 'david.t', None, None, None, 'Finance', 'DT'),
     ('u_kl', 'Lucy L.', 'staff', 'lucy.l@thales.example', 'thales', 'lucy.l', None, None, None, 'Library', 'LL'),
 ]
-# The team members who test the website. They sign in with their student ID and the password thales.
-# They exist only when THALES_TESTERS is true, so that the demonstration data stays as it is. Each one has the record of Wai Yan Lynn.
-TESTERS = [
+# The team members of Group S are students of the University. They sign in with their student ID and the password thales.
+# Each one has a record of their own: grades, attendance, loans and requests (see academics.py, teaching.py and library.py). The three owe the tuition of the current semester, like Wai Yan Lynn, so that each of them can test the payment, slip and reminder journeys.
+TEAM = [
     ('u_pyae', 'Pyae Sone', 'student', 'pyae.sone@thales.example', 'thales', '67111336', '67111336', 'ICT', 3, None, 'PS'),
     ('u_nang', 'Nang Ying Noom Lao', 'student', 'nang.ying.noom.lao@thales.example', 'thales', '67111378', '67111378', 'ICT', 3, None, 'NL'),
     ('u_myat', 'Myat Hsu Hnin', 'student', 'myat.hsu.hnin@thales.example', 'thales', '68111423', '68111423', 'ICT', 3, None, 'MH'),
@@ -114,9 +114,10 @@ ROOMS = [
 SLOT_HOURS = {'B2': (9, 11, 13, 15), 'B4': (10, 12, 14, 16), 'C1': (9, 11, 13, 15), 'C2': (10, 12, 14, 16)}
 SLOT_DAYS = 21  # rooms have slots on the weekdays of the three weeks from the demo date
 TUITION = 12500
-UNPAID = ('u_wyl', 'u_john', 'u_nat', 'u_aye')  # the other students paid the current semester
+UNPAID = ('u_wyl', 'u_john', 'u_nat', 'u_aye', 'u_pyae', 'u_nang', 'u_myat')  # the other students paid the current semester
 # Bookings of other students: (user, room, days after the demo date, start hour, people). Thursday stays free for the booking journey.
-OTHER_BOOKINGS = (('u_nat', 'B4', 0, 14, 5), ('u_kan', 'C1', 1, 9, 6), ('u_min', 'B2', 1, 13, 4), ('u_sof', 'C2', 3, 14, 3), ('u_li', 'B4', 6, 10, 7))
+OTHER_BOOKINGS = (('u_nat', 'B4', 0, 14, 5), ('u_kan', 'C1', 1, 9, 6), ('u_min', 'B2', 1, 13, 4), ('u_sof', 'C2', 3, 14, 3), ('u_li', 'B4', 6, 10, 7),
+                  ('u_pyae', 'B4', 7, 14, 4), ('u_nang', 'C1', 8, 9, 3))
 
 
 def connect() -> sqlite3.Connection:
@@ -161,12 +162,12 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
               'attendance', 'advisees', 'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
-    users = USERS + (TESTERS if settings.testers else [])
+    users = USERS + TEAM
     con.executemany('INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?)', users)
     con.executemany('INSERT INTO rooms VALUES (?,?,?,?)', ROOMS)
     ids = {u[0] for u in users}
     for link in kept_links:
-        if link['user_id'] not in ids:  # a tester who linked a chat app, after THALES_TESTERS went off, has no account any more
+        if link['user_id'] not in ids:  # a link of an account that no longer exists would break the foreign key
             continue
         con.execute('INSERT INTO channel_links (user_id, channel, external_id, chatwoot_conversation_id, linked_at) VALUES (?,?,?,?,?)', tuple(link))
     for room_id, _n, _c, _p in ROOMS:
@@ -185,11 +186,11 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
             con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)', (slot['id'], uid, people, iso(start - timedelta(days=1))))
     students = [u for u in users if u[2] == 'student']
     history: list[tuple] = []  # audit records of the days before today, written in time order after the loop
-    paid_days = iter((13, 11, 8, 6, 5, 1))  # days before today on which Student Services recorded each payment
+    paid_days = iter((13, 11, 9, 8, 6, 5, 3, 1))  # days before today on which Student Services recorded each payment
     for u in students:
         uid, name, no = u[0], u[1], u[6]
         cur = con.execute('INSERT INTO charges (user_id, description, amount, due_date) VALUES (?,?,?,?)', (uid, 'Tuition, Semester 1/2026', TUITION, '2026-12-18'))
-        if uid in UNPAID or uid in {t[0] for t in TESTERS}:
+        if uid in UNPAID:
             continue
         at = iso(day0 - timedelta(days=next(paid_days)) + timedelta(hours=10, minutes=20))
         con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (cur.lastrowid,))
@@ -215,9 +216,6 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     from .library import BOOKS, LOANS  # imported here, because library imports this module
     con.executemany('INSERT INTO books VALUES (?,?,?,?,?,?)', BOOKS)
     loans = list(LOANS)
-    if settings.testers:  # each tester borrows Clean Architecture, due in 3 days, and a second book. The library gets 3 more copies of the first book.
-        con.execute('UPDATE books SET copies = copies + 3 WHERE id = 1')
-        loans += [(t[0], b, d, 0) for t in TESTERS for b, d in ((1, 3), (2, 14))]
     for uid, book, days, renewals in loans:
         con.execute('INSERT INTO loans (user_id, book_id, due_date, renewals) VALUES (?,?,?,?)', (uid, book, (day0 + timedelta(days=days)).strftime('%Y-%m-%d'), renewals))
     notes = [('Your request is under review', 'REQ-2026-0481 is under review at the Registrar.', start, 0),
@@ -233,6 +231,13 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
              ('Scholarship applications open', 'Applications for Semester 2/2026 close on 8 January. Read the news for the rules.', 1, '/handbook')]
     for title, body, days, link in older:
         con.execute('INSERT INTO notifications (user_id, title, body, created_at, read, link) VALUES (?,?,?,?,?,?)', ('u_wyl', title, body, iso(day0 - timedelta(days=days) + timedelta(hours=9)), 1, link))
+    team_notes = [('u_pyae', 'Room booked', 'Library Room B4 is booked for you on Tuesday 22 December. Open My bookings to see the slot.', 1, '/bookings'),
+                  ('u_nang', 'Room booked', 'Learning Commons C1 is booked for you on Wednesday 23 December. Open My bookings to see the slot.', 1, '/bookings'),
+                  ('u_pyae', 'Fee reminder', 'Tuition for Semester 1/2026 is due on 18 December. Pay by bank transfer and send the slip.', 2, '/fees'),
+                  ('u_nang', 'Fee reminder', 'Tuition for Semester 1/2026 is due on 18 December. Pay by bank transfer and send the slip.', 2, '/fees'),
+                  ('u_myat', 'Fee reminder', 'Tuition for Semester 1/2026 is due on 18 December. Pay by bank transfer and send the slip.', 2, '/fees')]
+    for uid, title, body, days, link in team_notes + [(u, 'Timetable published', 'The final exam timetable of Semester 1/2026 is in your Studies page.', 5, '/studies') for u in ('u_pyae', 'u_nang', 'u_myat')]:
+        con.execute('INSERT INTO notifications (user_id, title, body, created_at, read, link) VALUES (?,?,?,?,?,?)', (uid, title, body, iso(day0 - timedelta(days=days) + timedelta(hours=9)), 0 if title == 'Fee reminder' else 1, link))
     # Each request: id, student, type, copies, delivery, fee, channel, and the states it reached as (state, days before today, hour, minute).
     desk = 'Collect at the Registrar'
     reqs = [('REQ-2026-0481', 'u_wyl', 'Official transcript, 2 copies', 2, desk, '200 THB, payable on collection', 'Web assistant',
@@ -250,13 +255,20 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
              [('submitted', 5, 10, 40), ('under_review', 4, 9, 15), ('ready', 1, 16, 0)]),
             ('REQ-2026-0466', 'u_rah', 'Tuition payment letter', 1, desk, 'No fee', 'Web assistant', [('submitted', 7, 13, 10), ('under_review', 6, 10, 0)]),
             ('REQ-2026-0440', 'u_sof', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
-             [('submitted', 14, 9, 50), ('under_review', 13, 9, 0), ('ready', 11, 11, 30), ('collected', 8, 14, 20)])]
+             [('submitted', 14, 9, 50), ('under_review', 13, 9, 0), ('ready', 11, 11, 30), ('collected', 8, 14, 20)]),
+            # The team members have finished requests only, so the queue of the staff stays as it is.
+            ('REQ-2026-0412', 'u_pyae', 'Official transcript, 1 copy', 1, desk, '100 THB, paid', 'Web assistant',
+             [('submitted', 25, 10, 5), ('under_review', 24, 9, 30), ('ready', 22, 14, 10), ('collected', 21, 11, 0)]),
+            ('REQ-2026-0419', 'u_nang', 'Enrollment certificate', 1, desk, 'No fee', 'Student portal',
+             [('submitted', 18, 11, 40), ('under_review', 17, 9, 10), ('ready', 15, 15, 20), ('collected', 14, 10, 30)]),
+            ('REQ-2026-0425', 'u_myat', 'Student ID card replacement', 1, desk, '100 THB, paid', 'Student portal',
+             [('submitted', 28, 13, 0), ('under_review', 27, 9, 20), ('ready', 24, 14, 40), ('collected', 23, 10, 15)])]
     for rid, uid, kind, copies, delivery, fee, channel, events in reqs:
         times = [(state, iso(day0 - timedelta(days=d) + timedelta(hours=h, minutes=m))) for state, d, h, m in events]
         con.execute('INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?)', (rid, uid, kind, times[0][1], times[-1][0], copies, delivery, fee, channel))
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
     from . import teaching  # imported here, because teaching imports this module
-    teaching.seed(con, day0, settings.testers)
+    teaching.seed(con, day0)
 
 
 SCHEMA_VERSION = 10  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.

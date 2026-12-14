@@ -18,8 +18,8 @@ Then start both servers with one command and open http://127.0.0.1:5173 :
 app/dev.sh
 ```
 
-Accounts (the password is `thales`): students Wai Yan Lynn `67111411` and John `67111422`; staff Sarah K. `sarah.k` (Student Services), Emma P. `emma.p` (Registrar), David T. `david.t` (Finance) and Lucy L. `lucy.l` (Library); instructors Dr. Adams `dr.adams` and Dr. Stone `dr.stone`.
-The login page asks for a username and a password. The sample data holds ten students, all with the same password, and eight of them are invented only for the staff pages. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
+Accounts (the password is `thales`): students Wai Yan Lynn `67111411` and John `67111422`; staff Sarah K. `sarah.k` (Student Services), Emma P. `emma.p` (Registrar), David T. `david.t` (Finance) and Lucy L. `lucy.l` (Library); instructors Dr. Adams `dr.adams` and Dr. Stone `dr.stone`; and the three team members, who are students with a record of their own: Pyae Sone `67111336`, Nang Ying Noom Lao `67111378` and Myat Hsu Hnin `68111423`.
+The login page asks for a username and a password. The sample data holds thirteen students, all with the same password. Eight of them are invented only for the staff pages. Each of the three team members owes the tuition and has their own grades, loan and booking. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
 
 ## The assistant
 

@@ -18,10 +18,10 @@ ALLOWED = math.floor(HELD * (1 - MIN_SHARE) + 1e-9)  # 2 absences are the most t
 # instructor id -> (name as the timetable writes it, the courses of that instructor)
 INSTRUCTORS = {'u_anan': ('Dr. Adams', ['ICT440']), 'u_suda': ('Dr. Stone', ['ICT402'])}
 ADVISEES = {'u_anan': ['u_wyl', 'u_john', 'u_nat'], 'u_suda': ['u_min', 'u_aye']}
-TESTER_ADVISOR = 'u_anan'
 
 # Number of classes that each student missed, by course. The sessions are the same for everybody: the 4th, 8th and 11th class.
-MISSED = {'ICT440': {'u_wyl': 1, 'u_john': 3, 'u_nat': 2, 'u_min': 0, 'u_aye': 1}, 'ICT402': {'u_wyl': 0, 'u_john': 2, 'u_nat': 1, 'u_min': 3, 'u_aye': 0}}
+MISSED = {'ICT440': {'u_wyl': 1, 'u_john': 3, 'u_nat': 2, 'u_min': 0, 'u_aye': 1, 'u_pyae': 0, 'u_nang': 1, 'u_myat': 1},
+          'ICT402': {'u_wyl': 0, 'u_john': 2, 'u_nat': 1, 'u_min': 3, 'u_aye': 0, 'u_pyae': 1, 'u_nang': 0, 'u_myat': 0}}
 MISSED_SESSIONS = (3, 7, 10)
 
 
@@ -51,20 +51,17 @@ def session_dates(code: str, today: date) -> list[str]:
     return [x.isoformat() for x in reversed(out)]
 
 
-def seed(con, day0, testers: bool) -> None:
+def seed(con, day0) -> None:
     """Writes the attendance of every ICT student in the two courses, and the advisees."""
     today = day0.date()
     students = [r['id'] for r in con.execute("SELECT id FROM users WHERE role = 'student' AND program = 'ICT' ORDER BY student_no")]
     for code, missed in MISSED.items():
         dates = session_dates(code, today)
         for uid in students:
-            count = missed.get(uid, missed['u_wyl'])  # a tester has the record of Wai Yan Lynn
+            count = missed[uid]
             absent = {dates[i] for i in MISSED_SESSIONS[:count]}
             con.executemany('INSERT INTO attendance (course, student_id, session, present) VALUES (?,?,?,?)', [(code, uid, d, 0 if d in absent else 1) for d in dates])
-    advisees = {k: list(v) for k, v in ADVISEES.items()}
-    if testers:
-        advisees[TESTER_ADVISOR] += [r['id'] for r in con.execute("SELECT id FROM users WHERE id IN ('u_pyae', 'u_nang', 'u_myat')")]
-    for adv, ids in advisees.items():
+    for adv, ids in ADVISEES.items():
         con.executemany('INSERT INTO advisees (instructor_id, student_id) VALUES (?,?)', [(adv, i) for i in ids])
 
 

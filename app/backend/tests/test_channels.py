@@ -149,7 +149,7 @@ def test_staff_use_the_assistant_in_a_channel_with_their_own_tools(client, chatw
     staff = sign_in(client, 'sarah.k')
     link(client, staff, channel='Channel::Telegram', who='999', conv=11)
     post(client, event('Who has not paid the tuition?', channel='Channel::Telegram', who='999', conv=11))
-    assert chatwoot_fake[-1][1].startswith('4 students have not paid')
+    assert chatwoot_fake[-1][1].startswith('7 students have not paid')
     post(client, event('Show my timetable', channel='Channel::Telegram', who='999', conv=11))
     assert chatwoot_fake[-1][1].startswith('I can list the students who have not paid')  # the staff tools, not the student tools
 

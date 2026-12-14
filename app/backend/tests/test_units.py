@@ -106,7 +106,7 @@ def test_the_library_staff_list_the_loans_and_are_refused_a_fee_question(client)
 
 def test_finance_lists_the_unpaid_students_and_is_refused_a_loan_question(client):
     h = sign_in(client, FINANCE)
-    assert last_assistant(say(client, h, 'How many students have not paid the tuition fee yet?'))['body'].startswith('4 students have not paid')
+    assert last_assistant(say(client, h, 'How many students have not paid the tuition fee yet?'))['body'].startswith('7 students have not paid')
     assert last_assistant(say(client, h, 'Which books are overdue?'))['body'] == 'That is not part of the work of Finance. Ask the Library.'
     assert last_assistant(say(client, h, 'help'))['body'].count('\n') == 5  # three fee lines, the handbook line, the yes line, plus the first line
 
@@ -136,7 +136,7 @@ def test_a_question_about_a_balance_is_not_a_payment_record(client):
     for who in (SS, FINANCE):
         h = sign_in(client, who)
         a = last_assistant(say(client, h, 'Has 67111411 paid the tuition?'))
-        assert not a['pending'] and a['body'].startswith('4 students have not paid')
+        assert not a['pending'] and a['body'].startswith('7 students have not paid')
     for who in (REGISTRAR, LIBRARY):
         a = last_assistant(say(client, sign_in(client, who), 'What is the balance of 67111411?'))
         assert a['body'].startswith('That is not part of the work of')

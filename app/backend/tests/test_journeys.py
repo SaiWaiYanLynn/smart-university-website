@@ -174,20 +174,20 @@ def test_students_cannot_use_staff_pages(client):
 def test_t2_fee_reminder_after_a_yes(client):
     staff, wyl, john = sign_in(client, 'sarah.k'), sign_in(client), sign_in(client, '67111422')
     a = last_assistant(say(client, staff, 'How many students have not paid the tuition fee yet?'))
-    assert a['body'].startswith('4 students have not paid the Semester 1/2026 tuition') and 'Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB\nNattapong Saelim' in a['body']
+    assert a['body'].startswith('7 students have not paid the Semester 1/2026 tuition') and 'Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB\nNattapong Saelim' in a['body']
     a = last_assistant(say(client, staff, 'Send them a reminder.'))
-    assert a['pending'] and a['body'].startswith('Draft for Wai Yan Lynn: "Hello Wai Yan Lynn. Your tuition fee of 12,500 THB is due on 18 December.')
-    assert 'Reply yes to send to all 4 students.' in a['body']
+    assert a['pending'] and a['body'].startswith('Draft for Pyae Sone: "Hello Pyae Sone. Your tuition fee of 12,500 THB is due on 18 December.')
+    assert 'Reply yes to send to all 7 students.' in a['body']
     assert client.get('/api/notifications', headers=john).json()['unread'] == 0
     a = last_assistant(say(client, staff, 'Yes, send it.'))
-    assert a['body'].startswith('Sent. 4 messages went out')
+    assert a['body'].startswith('Sent. 7 messages went out')
     for h in (wyl, john):
         n = client.get('/api/notifications', headers=h).json()['items'][0]
         assert n['title'] == 'Tuition fee reminder' and '18 December' in n['body']
         chat = client.get('/api/assistant', headers=h).json()['messages'][-1]
         assert chat['kind'] == 'reminder' and chat['sender'] == 'assistant'
     log = client.get('/api/staff/audit', headers=staff).json()['items']
-    assert sum(1 for i in log if i['action'] == 'reminder.send') == 4
+    assert sum(1 for i in log if i['action'] == 'reminder.send') == 7
 
 
 def test_t2_a_student_who_paid_in_the_meantime_is_skipped(client):
@@ -387,38 +387,28 @@ def test_the_sample_data_has_a_working_day_for_staff(client):
     assert len(queue) == 6 and len({i['title'].rsplit(': ', 1)[1] for i in queue}) == 5
     from thales.db import db
     with db() as con:
-        assert con.execute("SELECT COUNT(*) FROM users WHERE role = 'student'").fetchone()[0] == 10
-        assert con.execute('SELECT COUNT(*) FROM bookings').fetchone()[0] == 6
+        assert con.execute("SELECT COUNT(*) FROM users WHERE role = 'student'").fetchone()[0] == 13
+        assert con.execute('SELECT COUNT(*) FROM bookings').fetchone()[0] == 8
 
 
-def test_the_tester_accounts_exist_only_when_the_setting_is_on(client, monkeypatch):
-    from thales.config import settings
-    from thales.db import db, seed
-    assert client.post('/api/login', json={'username': '67111336', 'password': 'thales'}).status_code == 401
-    monkeypatch.setattr(settings, 'testers', True)
-    with db() as con:
-        seed(con)
-    for number, name in (('67111336', 'Pyae Sone'), ('67111378', 'Nang Ying Noom Lao'), ('68111423', 'Myat Hsu Hnin')):
+def test_the_team_members_are_students_with_a_record_of_their_own(client):
+    expect = {'67111336': ('Pyae Sone', ['Design Patterns'], 12500), '67111378': ('Nang Ying Noom Lao', ['Python Crash Course'], 12500), '68111423': ('Myat Hsu Hnin', ['Operating System Concepts'], 12500)}
+    grades = set()
+    for number, (name, books, owes) in expect.items():
         r = client.post('/api/login', json={'username': number, 'password': 'thales'})
         assert r.status_code == 200
         headers = {'Authorization': 'Bearer ' + r.json()['token']}
-        page = client.get('/api/library', headers=headers).json()
-        assert [l['title'] for l in page['loans']] == ['Clean Architecture', 'Computer Networking: A Top-Down Approach']
         assert client.get('/api/me', headers=headers).json()['name'] == name
-    monkeypatch.setattr(settings, 'testers', False)
-    with db() as con:
-        seed(con)
+        assert [l['title'] for l in client.get('/api/library', headers=headers).json()['loans']] == books
+        assert client.get('/api/fees', headers=headers).json()['balance'] == owes
+        grades.add(client.get('/api/dashboard', headers=headers).json()['gpa']['title'])
+    assert len(grades) == 3 and '3.43' not in grades  # nobody has the record of Wai Yan Lynn
 
 
-def test_a_reset_after_the_testers_go_away_keeps_the_other_links(client, monkeypatch):
-    from thales.config import settings
+def test_a_reset_keeps_the_chat_links_of_accounts_that_exist(client):
     from thales.db import db, seed
-    monkeypatch.setattr(settings, 'testers', True)
     with db() as con:
-        seed(con)
         con.execute("INSERT INTO channel_links (user_id, channel, external_id, linked_at) VALUES ('u_pyae', 'telegram', '111', '2026-12-14T10:00:00')")
         con.execute("INSERT INTO channel_links (user_id, channel, external_id, linked_at) VALUES ('u_wyl', 'telegram', '222', '2026-12-14T10:00:00')")
-    monkeypatch.setattr(settings, 'testers', False)
-    with db() as con:
         seed(con)
-        assert [r['user_id'] for r in con.execute('SELECT user_id FROM channel_links')] == ['u_wyl']
+        assert sorted(r['user_id'] for r in con.execute('SELECT user_id FROM channel_links')) == ['u_pyae', 'u_wyl']

@@ -82,7 +82,7 @@ def test_the_advisees_come_with_grades_fees_and_flags(client):
 def test_the_assistant_of_the_instructor_reads_and_writes_after_a_yes(client):
     h = sign_in(client, ANAN)
     assert last_assistant(say(client, h, 'What classes do I teach tomorrow?'))['body'] == 'You teach no class tomorrow (Wednesday).'
-    assert 'ICT440 Project Studio: Tuesday 13:00 to 16:00, Studio 2, 5 students' in last_assistant(say(client, h, 'What classes do I teach?'))['body']
+    assert 'ICT440 Project Studio: Tuesday 13:00 to 16:00, Studio 2, 8 students' in last_assistant(say(client, h, 'What classes do I teach?'))['body']
     a = last_assistant(say(client, h, 'Which students are below 80 percent attendance?'))['body']
     assert 'John, 9 of 12 classes (75 percent)' in a and 'Nattapong Saelim, 10 of 12 classes (83 percent)' in a
     a = last_assistant(say(client, h, 'Send an absence warning to them'))

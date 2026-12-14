@@ -53,7 +53,7 @@ BOOKS = [
     (40, 'Refactoring', 'Martin Fowler', 'software engineering', 2, 0),
 ]
 # (user, book, days from the demo date until the due date, renewals used)
-LOANS = [('u_wyl', 1, 3, 0), ('u_wyl', 2, 14, 0), ('u_john', 3, 6, 2), ('u_min', 11, 8, 1), ('u_kan', 9, 10, 0), ('u_aye', 6, -3, 0)]  # the last one is overdue, so that the Library staff have one to see
+LOANS = [('u_wyl', 1, 3, 0), ('u_wyl', 2, 14, 0), ('u_john', 3, 6, 2), ('u_min', 11, 8, 1), ('u_kan', 9, 10, 0), ('u_aye', 6, -3, 0), ('u_pyae', 10, 16, 0), ('u_nang', 13, 20, 0), ('u_myat', 7, 12, 1)]  # the last one is overdue, so that the Library staff have one to see
 
 
 def refusal(loan) -> str | None:
