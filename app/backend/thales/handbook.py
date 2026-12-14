@@ -10,7 +10,7 @@ TITLE = 'Student Handbook 2026'
 # (number, chapter, title, text, keywords)
 _ROWS = [
     ('2.1', 'Study and attendance', 'Attendance', 'You must attend at least 80 percent of the classes of a course. If you attend less, you cannot take the final exam of that course.',
-     'attendance, attend, absent, absence, miss class, missed class, skip class'),
+     'attendance, attend, absent, absence, miss class, missed class, skip class, miss too many classes, miss many classes, missing classes, how many classes can i miss'),
     ('2.2', 'Study and attendance', 'Adding and dropping courses', 'You can add or drop a course in the first two weeks of a semester. After that you can withdraw until week 10, and the course shows a W on the transcript.',
      'add a course, drop a course, add course, drop course, add or drop, withdraw, withdrawal'),
     ('3.1', 'Exams and grades', 'Missed exams', 'If you miss an exam because of illness or an emergency, submit a make-up request with a document within 3 working days.',
@@ -44,13 +44,13 @@ _ROWS = [
     ('4.3', 'Fees and payment', 'Scholarships', 'The University gives merit awards for a grade point average of 3.50 or higher, and need-based awards for students in financial difficulty. An award covers 25, 50 or 100 percent of tuition. To keep it you must pass all courses and stay above 3.00. Applications for Semester 2/2026 close on 8 January 2027.',
      'scholarship, scholarships, merit award, need-based, financial aid, financial help, tuition discount'),
     ('4.4', 'Fees and payment', 'Refunds', 'If you withdraw from the University in the first two weeks of a semester, you get 80 percent of the tuition back. After the second week there is no refund. Ask the Registrar for the form.',
-     'refund, get my money back, tuition refund, withdraw from the university, drop out'),
+     'refund, get my money back, tuition refund, withdraw from the university, drop out, get a refund, refund if i withdraw, money back, get my money back'),
     ('9.1', 'Student support', 'Counselling', 'Student Services offers free and private counselling on study, health and personal problems, on weekdays from 09:00 to 16:00. Ask the assistant to book an appointment with an advisor.',
      'counselling, counseling, counsellor, stress, mental health, talk to someone, advisor appointment'),
     ('9.2', 'Student support', 'IT services and passwords', 'Your student account gives you Wi-Fi, the portal and the email. If you forget your password, ask the IT Help Desk in Building 1, room 105, and show your student ID card. The desk opens on weekdays from 08:30 to 16:30.',
      'forgot my password, reset my password, password reset, wifi, wi-fi, it help desk, student email, cannot log in'),
     ('10.1', 'Campus', 'Opening hours', 'The Library opens from 08:00 to 20:00, and until 22:00 from 14 December 2026 to the end of the exam period. The Learning Commons opens every day from 08:00 to 20:00. The cafeteria opens from 07:00 to 19:00. The sports centre opens from 06:00 to 21:00.',
-     'opening hours, open until, what time does the library close, closing time, library hours, cafeteria hours, gym hours, sports centre'),
+     'opening hours, opening time, opening times, when does the library open, what time does the library open, library open, open until, what time does the library close, closing time, library hours, cafeteria hours, gym hours, sports centre'),
 ]
 _ROWS.sort(key=lambda r: tuple(int(x) for x in r[0].split('.')))
 SECTIONS = [{'number': n, 'chapter': c, 'title': t, 'text': x, 'keywords': [k.strip() for k in kw.split(',')]} for n, c, t, x, kw in _ROWS]

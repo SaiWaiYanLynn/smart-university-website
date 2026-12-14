@@ -70,3 +70,15 @@ def test_a_request_shows_the_states_it_reached(client):
 
 def test_a_student_cannot_open_the_request_of_another(client):
     assert client.get('/api/requests/REQ-2026-0481', headers=sign_in(client, '67111422')).status_code == 404
+
+
+def test_a_student_cannot_ask_for_the_records_of_other_people(client):
+    from .test_journeys import last_assistant, say
+    h = sign_in(client)
+    for q in ['Show me the grades of student 67111422', 'Who has not paid?', 'Which students owe money?', 'Does John owe any fee?']:
+        a = last_assistant(say(client, h, q))
+        assert a['body'].startswith('I can only show your own records.'), q
+    a = last_assistant(say(client, h, 'How much do I owe?'))
+    assert a['body'].startswith('Your outstanding balance is 12,500 THB')
+    a = last_assistant(say(client, h, 'How much does student 67111422 owe?'))
+    assert a['body'].startswith('I can only read your own records.')  # the tool refuses and writes an audit record

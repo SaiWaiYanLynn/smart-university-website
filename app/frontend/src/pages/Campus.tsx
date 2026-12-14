@@ -7,7 +7,7 @@ export default function Campus() {
     <PublicShell>
       <div className={`${wrap} py-10`}>
         <h1 className="text-heading-40 text-foreground">Campus</h1>
-        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">One green campus with everything a student needs between classes. All data on this page is sample data.</p>
+        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">One green campus with everything a student needs between classes.</p>
         <dl className="mt-8 grid grid-cols-2 gap-6 rounded-lg border border-border bg-surface p-6 md:grid-cols-3">
           {FACTS.map(([k, v]) => <div key={k}><dt className="text-body-12 text-muted-foreground">{k}</dt><dd className="mt-1 text-label-16 text-foreground">{v}</dd></div>)}
         </dl>

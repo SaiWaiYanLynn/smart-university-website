@@ -130,3 +130,15 @@ def test_a_yes_for_an_action_of_another_unit_changes_nothing(client):
     assert a['body'] == 'That is not part of the work of Library. Ask Finance or Student Services.'
     with db() as con:
         assert con.execute('SELECT COUNT(*) FROM payments').fetchone()[0] == before
+
+
+def test_a_question_about_a_balance_is_not_a_payment_record(client):
+    for who in (SS, FINANCE):
+        h = sign_in(client, who)
+        a = last_assistant(say(client, h, 'Has 67111411 paid the tuition?'))
+        assert not a['pending'] and a['body'].startswith('4 students have not paid')
+    for who in (REGISTRAR, LIBRARY):
+        a = last_assistant(say(client, sign_in(client, who), 'What is the balance of 67111411?'))
+        assert a['body'].startswith('That is not part of the work of')
+    a = last_assistant(say(client, sign_in(client, LIBRARY), 'Show me the grades of student 67111422'))
+    assert a['body'].startswith('I cannot show the grades or the timetable of a student.')

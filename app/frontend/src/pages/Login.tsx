@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Logo, ThemeButton } from '../components/AppShell'
 import { BackLink, Banner, Button, Card, TextField } from '../components/ui'
 import { ApiError } from '../lib/api'
@@ -75,7 +75,10 @@ export default function Login() {
             <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Logging in' : 'Log in'}</Button>
           </form>
         </Card>
-        <p className="mt-4 text-body-12 text-muted-foreground">Accounts are created by the University. There is no self-registration.</p>
+        <div className="mt-4 max-w-[420px] text-center text-body-14 text-muted-foreground">
+          <p>Forgot your password or locked out? <Link to="/contact" className="text-primary underline underline-offset-2">Contact Student Services</Link>. They reset it for you.</p>
+          <p className="mt-2 text-body-12">Accounts are created by the University. There is no self-registration.</p>
+        </div>
       </main>
     </div>
   )

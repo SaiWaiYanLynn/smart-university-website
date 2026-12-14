@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, CalendarPlus, CheckCircle2, CreditCard, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Card, ErrorState, LoadingBlock, ResponsiveTable, Skeleton, StatCard, StatusPill, type Tone } from '../components/ui'
+import { useState } from 'react'
+import { MessageCircle, X } from 'lucide-react'
+import { useAuth } from '../lib/auth'
+import { buttonClass, Card, ErrorState, LoadingBlock, ResponsiveTable, Skeleton, StatCard, StatusPill, type Tone } from '../components/ui'
 import { api } from '../lib/api'
 import { thb } from '../lib/format'
 import { AssistantLink } from '../components/AssistantPopup'
@@ -28,6 +31,35 @@ function QuickActions() {
           ? <AssistantLink key={a.to} to={a.to} className={actionClass}>{inner}</AssistantLink>
           : <Link key={a.to} to={a.to} className={actionClass}>{inner}</Link>
       })}
+    </section>
+  )
+}
+
+const TRY = ['I need a study room for my group on Thursday afternoon', 'How much do I still owe this semester?', 'What happens if I miss too many classes?']
+
+/** A first visit tip. It names three things to ask. A student hides it once, and the choice stays on this device. */
+function TryAsking() {
+  const { user } = useAuth()
+  const key = `thales-tip-${user?.id ?? 'guest'}`
+  const [hidden, setHidden] = useState(() => localStorage.getItem(key) === '1')
+  if (hidden) return null
+  const hide = () => { localStorage.setItem(key, '1'); setHidden(true) }
+  return (
+    <section aria-labelledby="try-title" className="card-enter mt-6 rounded-lg border border-border bg-primary-subtle p-4 sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-surface text-primary"><MessageCircle className="size-5" /></span>
+          <div>
+            <h2 id="try-title" className="text-label-16 text-foreground">Try asking the assistant</h2>
+            <p className="text-body-14 text-muted-foreground">It books, requests and answers from the handbook. It asks for your yes before it changes anything.</p>
+          </div>
+        </div>
+        <button type="button" onClick={hide} aria-label="Hide this tip" className="grid size-11 shrink-0 place-items-center rounded-md text-foreground hover:bg-surface"><X className="size-5" /></button>
+      </div>
+      <ul className="mt-4 flex flex-wrap gap-2">
+        {TRY.map((s) => <li key={s} className="rounded-full border border-border-strong bg-surface px-3 py-1 text-body-14 text-foreground">“{s}”</li>)}
+      </ul>
+      <div className="mt-4"><AssistantLink to="/assistant" onClick={hide} className={buttonClass('primary')}>Open the assistant</AssistantLink></div>
     </section>
   )
 }
@@ -75,6 +107,8 @@ export default function Dashboard() {
       <p className="mt-1 text-body-16 text-muted-foreground">{d.today}. Here is what is happening with your studies.</p>
 
       <Attention d={d} />
+
+      <TryAsking />
 
       <QuickActions />
 

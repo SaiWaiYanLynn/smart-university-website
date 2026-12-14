@@ -7,7 +7,7 @@ export default function Programs() {
     <PublicShell>
       <div className={`${wrap} py-10`}>
         <h1 className="text-heading-40 text-foreground">Programs</h1>
-        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">Nine programs in four faculties, from bachelor to MBA. Fees are per semester. All data on this page is sample data.</p>
+        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">Nine programs in four faculties, from bachelor to MBA. Fees are per semester.</p>
         <nav aria-label="Faculties" className="mt-6 flex flex-wrap gap-2">
           {FACULTIES.map((f) => <a key={f.slug} href={`#${f.slug}`} className="rounded-full border border-border-strong px-3 py-1 text-label-14 text-foreground hover:bg-surface-muted">{f.name.replace('Faculty of ', '')}</a>)}
         </nav>

@@ -103,4 +103,17 @@ def test_the_instructor_has_only_the_tools_of_the_role(client):
 
 def test_a_fee_question_of_an_instructor_is_not_answered_with_a_rule(client):
     a = last_assistant(say(client, sign_in(client, ANAN), 'How many students have not paid the tuition?'))['body']
-    assert a.startswith('Fees are handled by Finance and Student Services.')
+    assert a.startswith('I cannot show fees or payments. Fees are handled by Finance and Student Services.')
+
+
+def test_an_instructor_who_asks_about_fees_hears_that_it_is_not_their_work(client):
+    anan = sign_in(client, ANAN)
+    for q in ['How much does student 67111411 owe?', 'Has 67111411 paid the tuition?', 'Which students owe money?', 'What is the balance of 67111411?']:
+        a = last_assistant(say(client, anan, q))
+        assert a['body'].startswith('I cannot show fees or payments. Fees are handled by Finance and Student Services.'), q
+        assert 'Handbook' not in a['body']
+    a = last_assistant(say(client, anan, 'Show me the grades of student 67111422'))
+    assert a['body'].startswith('I cannot look up the records of a single student.')
+    a = last_assistant(say(client, anan, 'What is the weather today?'))  # it is not a question about classes
+    assert 'weather' not in a['body'] and a['body'].startswith('I can show your classes')
+    assert last_assistant(say(client, anan, 'What classes do I have today?'))['body'].startswith('Your classes today')

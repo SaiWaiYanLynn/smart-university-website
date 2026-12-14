@@ -222,7 +222,7 @@ test('the public site has programs, news and campus pages that fit a phone', asy
   await page.getByRole('navigation', { name: 'Public site, short' }).getByRole('link', { name: 'Campus' }).click()
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(5)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await expect(page.getByText('Thales University is fictional')).toBeVisible()
+  await expect(page.getByText('A fictional university')).toBeVisible()
 })
 
 test('requests: the tabs filter and a row opens the timeline', async ({ page }) => {
@@ -524,4 +524,23 @@ test('an instructor sees the classes, warns the students at risk, and the studen
   await page.goto('/instructor/advisees')
   await expect(page.getByRole('row', { name: /Wai Yan Lynn.*GPA 3.43/ })).toBeVisible()
   await expect(page.getByText('ICT440: below 80 percent (75%)').first()).toBeVisible()
+})
+
+test('a first visit shows the tip, and hiding it sticks; the login page offers help', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByRole('link', { name: 'Contact Student Services' })).toBeVisible()
+  await expect(page.getByText('Scripted demonstration')).toHaveCount(0)
+  await signIn(page, 'Wai Yan Lynn')
+  const tip = page.getByRole('region', { name: 'Try asking the assistant' })
+  await expect(tip).toBeVisible()
+  await expect(tip.getByText(/study room for my group/)).toBeVisible()
+  await tip.getByRole('button', { name: 'Hide this tip' }).click()
+  await expect(tip).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Try asking the assistant' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Ask assistant' }).click()
+  await say(page, 'Help')
+  await expect(page.getByText('Here is what I can do for you:')).toBeVisible()
+  await expect(page.getByText('Scripted demonstration')).toHaveCount(0)
 })

@@ -6,7 +6,7 @@ export default function Calendar() {
     <PublicShell>
       <div className={`${wrap} py-10`}>
         <h1 className="text-heading-40 text-foreground">Academic calendar</h1>
-        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">The dates of the current year, from the payment deadline to the final exams. All data on this page is sample data.</p>
+        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">The dates of the current year, from the payment deadline to the final exams.</p>
         {CALENDAR.map((t) => (
           <section key={t.term} className="mt-10">
             <h2 className="text-heading-24 text-foreground">{t.term}</h2>

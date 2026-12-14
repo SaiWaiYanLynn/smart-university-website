@@ -60,7 +60,7 @@ export default function Assistant({ compact = false }: { compact?: boolean }) {
   const paused = t && t.conversation.owner !== 'assistant'
   const lastTrace = [...(t?.messages ?? [])].reverse().find((m) => m.sender === 'assistant' && m.trace)?.trace
 
-  const modeNote = t ? (t.live ? (t.mode === 'scripted' ? 'Answers are scripted.' : 'A live model answers. If it is busy, a scripted answer is used and labelled.') : 'Answers are scripted. No model key is set.') : ''
+  const modeNote = t && t.live && t.mode === 'scripted' ? 'The assistant is in basic mode for now. Replies may be shorter.' : ''
 
   const chat = (
     <section aria-label="Chat with the assistant" className={`flex min-w-0 flex-col ${compact ? 'min-h-0 flex-1' : 'card-enter min-h-[560px] rounded-lg border border-border bg-surface shadow-sm lg:h-[calc(100vh-190px)]'}`}>

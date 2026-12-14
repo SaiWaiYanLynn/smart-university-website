@@ -69,7 +69,6 @@ function Bubble({ m }: { m: ChatMessage }) {
         <p className="mt-1 flex items-center gap-2 text-body-12 text-muted-foreground">
           {m.time}
           {m.channel && m.channel !== 'web' && <span className="rounded-full bg-surface-muted px-2 text-label-12">{m.channel === 'line' ? 'via LINE' : 'via Telegram'}</span>}
-          {m.mode === 'scripted' && <span className="rounded-full border border-border-strong px-2 text-label-12">Scripted demonstration</span>}
         </p>
       </div>
     </div>

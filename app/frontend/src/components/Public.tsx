@@ -35,7 +35,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       <main id="main" tabIndex={-1} className="outline-none">{children}</main>
       <footer className="border-t border-border bg-surface">
         <div className={`${wrap} flex flex-wrap items-center justify-between gap-3 py-6 text-body-12 text-muted-foreground`}>
-          <p>Thales University is fictional. This is a student prototype with sample data.</p>
+          <p>© 2026 Thales University. A fictional university.</p>
           <p className="flex flex-wrap gap-x-4 gap-y-1">{FOOT.map(([to, label]) => <Link key={to} to={to} className="text-primary underline">{label}</Link>)}</p>
         </div>
       </footer>

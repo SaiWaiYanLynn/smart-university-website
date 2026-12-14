@@ -10,7 +10,7 @@ export default function Admissions() {
     <PublicShell>
       <div className={`${wrap} py-10`}>
         <h1 className="text-heading-40 text-foreground">Admissions</h1>
-        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">Apply for a bachelor or master program for the 2027 intake. All data on this page is sample data.</p>
+        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">Apply for a bachelor or master program for the 2027 intake.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/programs" className={buttonClass('primary')}>Browse programs</Link>
           <Link to="/contact" className={buttonClass('outline')}>Contact Admissions</Link>

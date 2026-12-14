@@ -142,6 +142,13 @@ class ScriptedBrain:
                 if room in item['room'].lower() or room == item['room_id'].lower():
                     return ToolCall('propose_booking', {'room': item['room'], 'date': item['date'], 'start': item['start'], 'people': item['people']})
             return Reply('That room is not in the list. Reply with the name of a room from the list.', ldata)
+        record_words = r'\b(owe\w*|paid|unpaid|balance|fees?|tuition|grades?|gpa|timetable|schedule|attendance|loans?|records?)\b'
+        other_ids = [i for i in re.findall(r'\b\d{8}\b', text) if i != (ctx.user.get('student_no') or '')]
+        own_name = (ctx.user.get('name') or '').lower()
+        named = re.search(r'(?i:\b(?:does|did|has|is|how much does|how much did|what does)\s+(?!i\b|my\b|the\b|a\b|an\b|it\b|this\b|that\b|any\b|anyone\b|everyone\b))([A-Z][a-z]+(?: [A-Z][a-z]+)*)', text)
+        other_named = bool(named and named.group(1).lower() not in own_name)
+        if re.search(record_words, t) and (other_named or ((other_ids or re.search(r'\b(who (has|have|owes|hasn.?t|haven.?t|is|are)|which students?|everyone|everybody|all students|other students|another student|someone else)\b', t)) and not (other_ids and re.search(r'\b(owe|balance|fees?|tuition)\b', t)))):
+            return Reply("I can only show your own records. I cannot show the records of another student or a list of students. Ask me about your own fees, timetable, grades or library loans.")
         if is_rule_question(text) and handbook.search(text):
             return ToolCall('search_handbook', {'query': text})
         studies = self.studies(text)
@@ -199,14 +206,16 @@ class ScriptedBrain:
         args = {'course': code.group(0)} if code else {}
         if re.search(r'\b(warn|warning|warnings|remind)\b', t) and re.search(r'\b(absen\w*|attendance|class|students?|them)\b', t):
             return ToolCall('propose_send_absence_warnings', args)
-        if re.search(r'\b(attendance|absent|absence|missed|miss|80 percent|below)\b', t) and re.search(r'\b(who|which|students?|my class)\b', t):
+        if re.search(r'\b(attendance|absent|absence|missed|miss|80 percent|below)\b', t) and (code or re.search(r'\b(who|which|students?|my class)\b', t)):
             return ToolCall('class_attendance', args)
         if re.search(r'\b(advisees?|advisor|advise|my students)\b', t):
             return ToolCall('my_advisees', {})
-        if re.search(r'\b(classes|class|teach|timetable|schedule|tomorrow|today|next)\b', t) and not re.search(r'\b(rule|rules|policy|handbook|allowed|must)\b', t):
+        if re.search(r'\b(not paid|unpaid|haven.?t paid|owe|owes|owed|paid|pay|payment|balance|fees?|tuition|money)\b', t) and not re.search(r'\b(rule|rules|policy|handbook)\b', t):
+            return Reply('I cannot show fees or payments. Fees are handled by Finance and Student Services. I can show your advisees, and the list tells you if one of them owes a fee.')
+        if re.search(r'\b\d{8}\b', t) or re.search(r'\b(grades?|gpa|transcript|records?)\b', t):
+            return Reply('I cannot look up the records of a single student. I can show your advisees with their grades, fees and attendance flags, and the attendance of your own classes.')
+        if (re.search(r'\b(classes|class|teach|timetable|schedule)\b', t) or (re.search(r'\b(tomorrow|today|next)\b', t) and re.search(r'\b(have|lesson|session)\b', t))) and not re.search(r'\b(rule|rules|policy|handbook|allowed|must)\b', t):
             return ToolCall('my_classes', {'day': 'tomorrow' if 'tomorrow' in t else 'today' if 'today' in t else ''})
-        if re.search(r'\b(not paid|unpaid|haven.?t paid|owe|owes)\b', t):
-            return Reply('Fees are handled by Finance and Student Services. I can show your advisees, and I tell you if one of them owes a fee.')
         if is_rule_question(ctx.text):
             return ToolCall('search_handbook', {'query': ctx.text})
         return Reply('I can show your classes, who is below 80 percent attendance, your advisees, and send an absence warning after your yes. I can also answer questions about the rules. What do you need?')
@@ -224,10 +233,14 @@ class ScriptedBrain:
             return ToolCall('propose_send_reminders', {})
         if re.search(r'\b(not paid|unpaid|haven.?t paid|late|owe|overdue)\b', t) or re.search(r'\bwho\b.*\bpaid\b', t):
             return ToolCall('list_unpaid_students', {})
+        if re.match(r'\s*(has|have|did|does|is|do|what|how much|show)\b', t) and re.search(r'\b(paid|owe\w*|balance|fees?|tuition)\b', t) and not re.search(r'\b(record|update|database|mark)\b', t):
+            return ToolCall('list_unpaid_students', {})  # a question about a balance is not a payment record
         if ids and re.search(r'\b(paid|payment|record|update|database)\b', t):
             return ToolCall('propose_record_payment', {'student_no': ids[0]})
         if re.search(r'\b(paid|payment|record)\b', t):
             return Reply('Which student paid? Write the full student number, for example 67111411.')
+        if re.search(r'\b(grades?|gpa|timetable|schedule)\b', t) and not re.search(r'\bmy\b', t):
+            return Reply('I cannot show the grades or the timetable of a student. A student sees them in the student portal.')
         names = {x.name for x in ctx.tools}
         can_do = [text for name, text in (('list_unpaid_students', 'list the students who have not paid, send a fee reminder, and record a payment after you checked a slip'),
                                           ('list_open_requests', 'list the document requests that wait for a review'),

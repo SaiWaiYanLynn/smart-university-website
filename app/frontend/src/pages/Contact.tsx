@@ -8,7 +8,7 @@ export default function Contact() {
     <PublicShell>
       <div className={`${wrap} py-10`}>
         <h1 className="text-heading-40 text-foreground">Contact</h1>
-        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">Find the office that can help you. A student who is signed in can also ask the assistant. All data on this page is sample data.</p>
+        <p className="mt-3 max-w-[70ch] text-body-16 text-muted-foreground">Find the office that can help you. A student who is signed in can also ask the assistant.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {OFFICES.map((o) => (
             <Card key={o.name} className="p-5">

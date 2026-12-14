@@ -1,0 +1,218 @@
+<!-- 13 rights -->
+<section class="slide" data-notes="TIME 2 min. SAY: Staff are not all equal. Each staff account has a unit, and the unit sets the rights. Student Services is the front desk and keeps everything. Registrar sees document requests only. Finance sees fees and payments only. Library sees loans only. The server enforces it with a 403, the menu hides what is not allowed, and the assistant tools follow the same rights. Instructors have their own role.">
+ <div class="over">Roles and rights</div>
+ <h1 class="a">A unit decides what staff can see and do</h1>
+ <table class="m a" style="--d:.3s;margin-top:40px">
+  <tr><th>Account</th><th>Own records</th><th>Chats</th><th>Requests</th><th>Payments</th><th>Library loans</th><th>Whole audit log</th><th>Classes</th></tr>
+  <tr><td>Student</td><td class="tick">✓</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td></tr>
+  <tr><td>Staff · Student Services</td><td class="no">–</td><td class="tick pop" style="--d:.8s">✓</td><td class="tick pop" style="--d:.9s">✓</td><td class="tick pop" style="--d:1s">✓</td><td class="no">–</td><td class="tick pop" style="--d:1.1s">✓</td><td class="no">–</td></tr>
+  <tr><td>Staff · Registrar</td><td class="no">–</td><td class="no">–</td><td class="tick pop" style="--d:1.3s">✓</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td></tr>
+  <tr><td>Staff · Finance</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="tick pop" style="--d:1.5s">✓</td><td class="no">–</td><td class="no">–</td><td class="no">–</td></tr>
+  <tr><td>Staff · Library</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="tick pop" style="--d:1.7s">✓</td><td class="no">–</td><td class="no">–</td></tr>
+  <tr><td>Instructor</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="tick pop" style="--d:1.9s">✓</td></tr>
+ </table>
+ <div class="row" style="margin-top:36px">
+  <div class="note a" style="--d:2.1s;flex:1">The server answers 403 on a page of another unit</div>
+  <div class="note a" style="--d:2.2s;flex:1">The assistant tools follow the same rights</div>
+ </div>
+ <p class="a" style="--d:2.4s;margin-top:18px;font-size:24px">A unit that is not Student Services reads only the audit records of its own work. An instructor reads only their own classes and advisees.</p>
+ <div class="foot"><span>app/backend/thales/rights.py</span><span class="no"></span></div>
+</section>
+
+<!-- 14 data -->
+<section class="slide tint" data-notes="TIME 2 min. SAY: This is the data model as it is today: 20 tables in SQLite. Users sit in the middle. Around them are six areas: rooms and bookings, requests, library, money, chat, and teaching. The audit table has no links on purpose: it keeps names as text so a record stays readable even after a change.">
+ <div class="over">Data</div>
+ <h1 class="a" style="font-size:56px">20 tables around one user table</h1>
+ {{ER}}
+ <div class="foot"><span>Tables from app/backend/thales/db.py. A line is a foreign key.</span><span class="no"></span></div>
+</section>
+
+<!-- 16 frontend architecture -->
+<section class="slide tint" data-notes="TIME 2 min. SAY: The frontend is one React application with a public site, the student portal, the staff console and the instructor console. The layers are simple. Routes and guards decide who may open a page. Pages are loaded in chunks, so a student never downloads the staff console. React Query holds server data. The rights file decides what a staff menu shows, and the design tokens sit at the bottom.">
+ <div class="over">Frontend architecture</div>
+ <h1 class="a" style="font-size:56px">One React app, five layers</h1>
+ <div class="row" style="margin-top:34px;align-items:stretch">
+  <div class="col" style="width:1060px;gap:14px">
+   <div class="a" style="--d:.3s;background:#0F766E;color:#fff;border-radius:20px;padding:20px 28px"><b style="font-size:30px">Routes and guards</b><div style="font-size:24px;margin-top:4px;color:#CCFBF1">React Router · lazy chunks · RequireRight: a role or unit decides the page</div></div>
+   <div class="a" style="--d:.6s;background:#fff;border:3px solid var(--teal);border-radius:20px;padding:20px 28px"><b style="font-size:30px">Pages</b><div style="font-size:24px;margin-top:4px;color:var(--muted)">26 page files: public site · student portal · staff console · instructor console</div></div>
+   <div class="a" style="--d:.9s;background:#fff;border:3px solid var(--teal);border-radius:20px;padding:20px 28px"><b style="font-size:30px">Components</b><div style="font-size:24px;margin-top:4px;color:var(--muted)">One UI kit (Button, Card, Table, Banner, Dialog) and three shells: public, portal, staff</div></div>
+   <div class="a" style="--d:1.2s;background:#fff;border:3px solid var(--teal);border-radius:20px;padding:20px 28px"><b style="font-size:30px">Data and rules</b><div style="font-size:24px;margin-top:4px;color:var(--muted)">React Query for server data · api.ts · auth · rights.ts · .ics calendar export</div></div>
+   <div class="a" style="--d:1.5s;background:var(--char);color:#fff;border-radius:20px;padding:20px 28px"><b style="font-size:30px">Design tokens</b><div style="font-size:24px;margin-top:4px;color:#D4D4D8">CSS variables for colour, type, radius and shadow · light and dark theme</div></div>
+  </div>
+  <div class="card a" style="--d:1.2s;flex:1;padding:28px">
+   <h2>Where each role lands</h2>
+   <div class="row" style="align-items:center;gap:16px;margin-top:22px"><svg width="56" height="70" style="color:#0F766E"><use href="#person"/></svg><div><b style="font-size:26px">Student</b><p style="font-size:23px">Dashboard</p></div></div>
+   <div class="row" style="align-items:center;gap:16px;margin-top:14px"><svg width="56" height="70" style="color:#B45309"><use href="#person"/></svg><div><b style="font-size:26px">Staff</b><p style="font-size:23px">The first page their unit may open</p></div></div>
+   <div class="row" style="align-items:center;gap:16px;margin-top:14px"><svg width="56" height="70" style="color:#1D4ED8"><use href="#person"/></svg><div><b style="font-size:26px">Instructor</b><p style="font-size:23px">My classes</p></div></div>
+   <div class="pill lime" style="margin-top:26px;font-size:23px">React 19 · TypeScript · Vite · Tailwind v4</div>
+  </div>
+ </div>
+ <div class="foot"><span>app/frontend/src</span><span class="no"></span></div>
+</section>
+
+<!-- 17 design system -->
+<section class="slide" data-notes="TIME 2 min. SAY: The design system has three colours with jobs. Teal is the main colour. Charcoal is the second. Lime is the accent and we use it as a fill with dark text only, once per screen. Status colours always come with an icon and a word. Everything is a token, so light and dark mode are one switch. The type is Inter on a clear scale, on an 8 point grid.">
+ <div class="over">Design system</div>
+ <h1 class="a" style="font-size:56px">Tokens first, so light and dark are one switch</h1>
+ <div class="row" style="margin-top:34px;gap:40px">
+  <div style="width:820px">
+   <h3>Colour with a job</h3>
+   <div class="row" style="gap:18px;margin-top:16px;flex-wrap:wrap">
+    <div class="swatch pop" style="--d:.3s;background:#0F766E;color:#fff">Primary</div>
+    <div class="swatch pop" style="--d:.45s;background:#27272A;color:#fff">Secondary</div>
+    <div class="swatch pop" style="--d:.6s;background:#A3E635;color:#1A2E05">Accent</div>
+    <div class="swatch pop" style="--d:.75s;background:#DCFCE7;color:#166534">Success</div>
+    <div class="swatch pop" style="--d:.9s;background:#FEF3C7;color:#92400E">Warning</div>
+    <div class="swatch pop" style="--d:1.05s;background:#FEE2E2;color:#991B1B">Danger</div>
+   </div>
+   <p class="a" style="--d:1.2s;margin-top:20px;font-size:25px">Lime is a fill with dark text, one element per screen. Status always has an icon and a word, never colour alone.</p>
+   <h3 style="margin-top:24px">Type and space</h3>
+   <div class="a" style="--d:1.4s;margin-top:8px"><span style="font-size:44px;font-weight:700">Inter</span> <span style="font-size:26px;color:var(--muted)">12 · 14 · 16 · 20 · 24 · 32 · 40, on an 8 point grid</span></div>
+  </div>
+  <div style="flex:1">
+   <h3>The same screen, two themes</h3>
+   <div class="row" style="gap:24px;margin-top:16px">
+    <div class="pop" style="--d:.6s;flex:1;background:#FAFAFA;border:2px solid #E4E4E7;border-radius:22px;padding:22px;height:430px">
+     <div style="font-size:22px;font-weight:700;color:#18181B">Good morning</div>
+     <div style="background:#fff;border:2px solid #E4E4E7;border-radius:14px;padding:14px;margin-top:14px;font-size:21px;color:#18181B">12,500 THB to pay<div style="color:#0F766E;font-weight:700;margin-top:6px">Pay now</div></div>
+     <div style="background:#F0FDFA;border:2px solid #CCFBF1;border-radius:14px;padding:14px;margin-top:14px;font-size:21px;color:#115E59">Outstanding balance<div style="font-size:34px;font-weight:700">12,500</div></div>
+     <div style="background:#A3E635;border-radius:12px;padding:10px 16px;margin-top:14px;font-size:21px;font-weight:700;color:#1A2E05;display:inline-block">Ask assistant</div>
+     <div class="pill green" style="margin-top:14px;display:block;width:max-content">✓ On track</div>
+    </div>
+    <div class="pop" style="--d:.8s;flex:1;background:#09090B;border:2px solid #27272A;border-radius:22px;padding:22px;height:430px">
+     <div style="font-size:22px;font-weight:700;color:#FAFAFA">Good morning</div>
+     <div style="background:#18181B;border:2px solid #27272A;border-radius:14px;padding:14px;margin-top:14px;font-size:21px;color:#FAFAFA">12,500 THB to pay<div style="color:#2DD4BF;font-weight:700;margin-top:6px">Pay now</div></div>
+     <div style="background:#042F2E;border:2px solid #115E59;border-radius:14px;padding:14px;margin-top:14px;font-size:21px;color:#99F6E4">Outstanding balance<div style="font-size:34px;font-weight:700">12,500</div></div>
+     <div style="background:#A3E635;border-radius:12px;padding:10px 16px;margin-top:14px;font-size:21px;font-weight:700;color:#1A2E05;display:inline-block">Ask assistant</div>
+     <div class="pill" style="margin-top:14px;display:block;width:max-content;background:#052E16;color:#86EFAC">✓ On track</div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="note a" style="--d:1.8s;margin-top:26px">Lowest text contrast 5.47 to 1. Lowest control outline 3.67 to 1. No pair fails.</div>
+ <div class="foot"><span>app/frontend/src/index.css. Ratios from the WCAG formula, checked on the real token pairs.</span><span class="no"></span></div>
+</section>
+
+<!-- dark and phone -->
+<section class="slide tint" data-notes="TIME 2 min. SAY: The same design works in light and dark, and on a phone. The colours are tokens, so the dark theme is one switch and not a second design. On a phone the page reflows to 390 pixels with no sideways scroll, the targets stay 44 pixels, and the assistant is one tap away. All three phone screens are the real app.">
+ <div class="over">Light, dark and phone</div>
+ <h1 class="a" style="font-size:56px">One design, three ways to see it</h1>
+ <div class="row" style="margin-top:34px;gap:50px;align-items:flex-start">
+  <div style="width:720px">
+   <div class="crossfade two" style="height:540px">
+    <div style="animation-delay:0s"><span class="pill" style="margin-bottom:12px;font-size:26px">Light theme</span><div class="laptop"><img src="img/dashboard.png"></div></div>
+    <div style="animation-delay:4s"><span class="pill lime" style="margin-bottom:12px;font-size:26px">Dark theme, same page</span><div class="laptop"><img src="img/dark-dashboard.png"></div></div>
+   </div>
+   <p class="a" style="--d:1s;font-size:26px;margin-top:10px">The sun and moon button switches the theme. Colours are tokens, so dark mode is not a second design.</p>
+  </div>
+  <div class="row" style="gap:24px;align-items:flex-start">
+   <div class="float" style="animation-delay:0s"><div class="phone" style="width:250px;padding:12px;border-radius:40px"><img style="border-radius:30px" src="img/phone-dashboard.png"></div></div>
+   <div class="float" style="animation-delay:-1.3s;margin-top:40px"><div class="phone" style="width:250px;padding:12px;border-radius:40px"><img style="border-radius:30px" src="img/phone-chat.png"></div></div>
+   <div class="float" style="animation-delay:-2.6s"><div class="phone" style="width:250px;padding:12px;border-radius:40px"><img style="border-radius:30px" src="img/phone-library.png"></div></div>
+  </div>
+ </div>
+ <div class="row" style="margin-top:14px">
+  <div class="note a" style="--d:1.4s;flex:1;font-size:27px">390 px phone: no sideways scroll, 44 px targets</div>
+  <div class="note a" style="--d:1.6s;flex:1;font-size:27px">Dark theme keeps text above 4.5 to 1</div>
+ </div>
+ <div class="foot"><span>Screenshots from the running app, 14 December 2026</span><span class="no"></span></div>
+</section>
+
+<!-- 18 UX laws -->
+<section class="slide tint" data-notes="TIME 3 min. SAY: We did not pick these laws afterwards. Each one changed a screen. Fitts: we measured the targets, found nearly all too small, and fixed them to 44 pixels. Hick: menus stay at seven items or fewer. Miller: the dashboard has four chunks. Gestalt: closeness groups what belongs together. Doherty: feedback inside 400 milliseconds, typing dots for slower replies. Jakob: we copied patterns people already know.">
+ <div class="over">UX theory, applied</div>
+ <h1 class="a" style="font-size:56px">Six laws, each one changed a screen</h1>
+ <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:44px">
+  <div class="card a" style="--d:.3s;padding:30px 32px;min-height:330px"><div class="row" style="align-items:center;gap:20px;height:70px"><div style="width:30px;height:30px;border-radius:8px;background:#A1A1AA"></div><span style="font-size:22px;color:#A1A1AA">→</span><div class="pulse" style="width:92px;height:60px;border-radius:14px;background:var(--teal)"></div></div><h2 style="margin-top:12px">Fitts</h2><p style="font-size:27px">Big and near is easy to hit. 44 px targets; before, 94 percent were too small.</p></div>
+  <div class="card a" style="--d:.5s;padding:30px 32px;min-height:330px"><div class="row" style="gap:10px;align-items:center;height:70px"><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div><div style="width:44px;height:10px;border-radius:5px;background:var(--teal)"></div></div><h2 style="margin-top:12px">Hick</h2><p style="font-size:27px">Fewer choices, faster choice. Menus have 7 items or fewer. Filters come before long lists.</p></div>
+  <div class="card a" style="--d:.7s;padding:30px 32px;min-height:330px"><div class="row" style="gap:14px;align-items:center;height:70px"><div style="width:66px;height:50px;border-radius:12px;background:var(--teal-l);border:3px solid var(--teal)"></div><div style="width:66px;height:50px;border-radius:12px;background:var(--teal-l);border:3px solid var(--teal)"></div><div style="width:66px;height:50px;border-radius:12px;background:var(--teal-l);border:3px solid var(--teal)"></div><div style="width:66px;height:50px;border-radius:12px;background:var(--teal-l);border:3px solid var(--teal)"></div></div><h2 style="margin-top:12px">Miller</h2><p style="font-size:27px">Chunk by meaning. The dashboard has four groups: attention, actions, numbers, requests.</p></div>
+  <div class="card a" style="--d:.9s;padding:30px 32px;min-height:330px"><svg width="260" height="70"><circle cx="18" cy="24" r="12" fill="#0F766E"/><circle cx="48" cy="24" r="12" fill="#0F766E"/><circle cx="18" cy="54" r="12" fill="#0F766E"/><circle cx="48" cy="54" r="12" fill="#0F766E"/><circle cx="150" cy="24" r="12" fill="#B45309"/><circle cx="180" cy="24" r="12" fill="#B45309"/><circle cx="150" cy="54" r="12" fill="#B45309"/><circle cx="180" cy="54" r="12" fill="#B45309"/></svg><h2 style="margin-top:12px">Gestalt</h2><p style="font-size:27px">Close things belong together. Attention items sit close and far from quick actions.</p></div>
+  <div class="card a" style="--d:1.1s;padding:30px 32px;min-height:330px"><div class="row" style="align-items:center;height:70px"><div class="dot3"><span></span><span></span><span></span></div><span class="pill" style="margin-left:18px">50 to 150 ms</span></div><h2 style="margin-top:12px">Doherty</h2><p style="font-size:27px">Answer within about 400 ms, or show progress: skeletons, typing dots, the trace panel.</p></div>
+  <div class="card a" style="--d:1.3s;padding:30px 32px;min-height:330px"><div class="row" style="align-items:center;gap:12px;height:70px"><div style="width:120px;height:44px;border-radius:10px;border:3px solid var(--teal);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--teal)">Log in</div><div style="width:150px;height:44px;border-radius:10px;border:3px solid #A1A1AA;display:flex;align-items:center;padding-left:12px;font-size:20px;color:#A1A1AA">Username</div></div><h2 style="margin-top:12px">Jakob</h2><p style="font-size:27px">People expect what they know: top menu, standard forms, a calendar file you can open anywhere.</p></div>
+ </div>
+ <div class="foot"><span>Target sizes measured on the same 15 pages before and after the fix</span><span class="no"></span></div>
+</section>
+
+<!-- 19 accessibility -->
+<section class="slide" data-notes="TIME 2 min. SAY: Accessibility is built in, not added at the end. Text contrast is at least 4.5 to 1, controls at least 3 to 1. Every target is at least 44 pixels. The axe scanner found no violations on the pages we scanned, in light and dark. The scanner finds about a third of real problems, so we also tested the keyboard path by hand. We have not yet done a screen reader pass or a full Lighthouse run.">
+ <div class="over">Accessibility</div>
+ <h1 class="a">WCAG 2.2 AA: measured, not only promised</h1>
+ <div class="row" style="margin-top:56px;gap:28px">
+  <div class="card a" style="--d:.3s;flex:1;text-align:center;padding:44px 28px"><div class="big" data-count="5.47" data-dec="2">5.47</div><p style="margin-top:10px;font-size:25px">lowest text contrast, to 1<br>(needs 4.5)</p></div>
+  <div class="card a" style="--d:.5s;flex:1;text-align:center;padding:44px 28px"><div class="big" data-count="3.67" data-dec="2">3.67</div><p style="margin-top:10px;font-size:25px">lowest control outline, to 1<br>(needs 3)</p></div>
+  <div class="card a" style="--d:.7s;flex:1;text-align:center;padding:44px 28px"><div class="big" data-count="44">44</div><p style="margin-top:10px;font-size:25px">pixels, smallest touch target on a phone</p></div>
+  <div class="card a" style="--d:.9s;flex:1;text-align:center;padding:44px 28px"><div class="big" data-count="0">0</div><p style="margin-top:10px;font-size:25px">axe violations on every page scanned, light and dark</p></div>
+ </div>
+ <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:50px">
+  <div class="a" style="--d:1.2s;background:var(--teal-t);border-radius:18px;padding:28px 30px"><b style="font-size:26px">Keyboard</b><p style="font-size:26px;margin-top:6px">Every control works with Tab, Enter and Escape. A visible focus ring.</p></div>
+  <div class="a" style="--d:1.35s;background:var(--teal-t);border-radius:18px;padding:28px 30px"><b style="font-size:26px">Not colour alone</b><p style="font-size:26px;margin-top:6px">Status has an icon and a word. Lime never carries text.</p></div>
+  <div class="a" style="--d:1.5s;background:var(--teal-t);border-radius:18px;padding:28px 30px"><b style="font-size:26px">Reduced motion</b><p style="font-size:26px;margin-top:6px">With the system setting on, animation is cut to almost zero.</p></div>
+ </div>
+ <p class="a" style="--d:1.8s;margin-top:36px;font-size:26px">Not done yet: a screen reader pass and a full Lighthouse run. The scanner finds about a third of real problems, so we tested the keyboard path by hand too.</p>
+ <div class="foot"><span>axe-core in the Playwright tests; contrast from the WCAG formula</span><span class="no"></span></div>
+</section>
+
+<!-- 20 screens -->
+<section class="slide dark" data-notes="TIME 3 min. SAY: Here are the real screens, taken from the running app. The student dashboard, the staff queue, a unit view for Finance, and an instructor class with the 80 percent rule. The phone shows the same dashboard at 390 pixels. Nothing here is a mock-up.">
+ <div class="over">The screens</div>
+ <h1 class="a" style="color:#fff;font-size:54px">Real screens, from the running app</h1>
+ <div class="row" style="margin-top:26px;gap:50px;align-items:flex-start">
+  <div style="width:1130px">
+   <div class="crossfade" style="height:760px">
+    <div style="animation-delay:0s"><span class="pill lime" style="margin-bottom:12px">Student · dashboard</span><div class="laptop"><img src="img/dashboard.png"></div></div>
+    <div style="animation-delay:4s"><span class="pill lime" style="margin-bottom:12px">Staff · Student Services queue</span><div class="laptop"><img src="img/staff-queue.png"></div></div>
+    <div style="animation-delay:8s"><span class="pill lime" style="margin-bottom:12px">Staff · Finance sees only unpaid fees</span><div class="laptop"><img src="img/finance.png"></div></div>
+    <div style="animation-delay:12s"><span class="pill lime" style="margin-bottom:12px">Instructor · attendance against the 80 percent rule</span><div class="laptop"><img src="img/instructor-class.png"></div></div>
+   </div>
+  </div>
+  <div class="float floatphone" style="margin-top:50px"><div class="phone"><img src="img/phone-dashboard.png"></div><p style="text-align:center;margin-top:16px;font-size:24px">390 px phone</p></div>
+ </div>
+ <div class="foot"><span>Screenshots taken on 14 December 2026</span><span class="no"></span></div>
+</section>
+
+<!-- 21 quality -->
+<section class="slide" data-notes="TIME 3 min. SAY: We test in four layers. 141 backend tests, 31 browser tests that click through the real journeys, 5 component tests, and the axe scanner. Then we measured the assistant itself. We want to be honest: the scripted brain reaches 79 percent routing and the target was 90. The live model reached 80 percent on a sample of 30. Nobody has confirmed the labels yet and a second rater is missing. We have also not run the usability tests with new people.">
+ <div class="over">Quality and evidence</div>
+ <h1 class="a" style="font-size:56px">What we tested, and what the numbers say</h1>
+ <div class="row" style="margin-top:40px;gap:24px">
+  <div class="card a" style="--d:.3s;flex:1;text-align:center"><div class="big" data-count="141">141</div><p style="font-size:25px;margin-top:8px">backend tests<br>rules, tools, journeys</p></div>
+  <div class="card a" style="--d:.5s;flex:1;text-align:center;padding:44px 28px"><div class="big" data-count="31">31</div><p style="font-size:25px;margin-top:8px">browser tests<br>real journeys, axe</p></div>
+  <div class="card a" style="--d:.7s;flex:1;text-align:center;padding:44px 28px"><div class="big" data-count="5">5</div><p style="font-size:25px;margin-top:8px">component tests</p></div>
+ </div>
+ <h2 class="a" style="--d:.9s;margin-top:54px;font-size:38px">Assistant evaluation</h2>
+ <div class="col" style="gap:26px;margin-top:26px">
+  <div class="a" style="--d:1s;display:flex;align-items:center;gap:22px"><div style="width:560px;font-size:29px;font-weight:600">Scripted brain, routing</div><div style="flex:1;height:46px;background:#F4F4F5;border-radius:23px;position:relative"><div style="width:79%;height:100%;background:var(--teal);border-radius:23px"></div><div style="position:absolute;left:90%;top:-8px;bottom:-8px;border-left:4px dashed var(--amber)"></div></div><b style="font-size:31px;width:300px">79% · target 90</b></div>
+  <div class="a" style="--d:1.2s;display:flex;align-items:center;gap:22px"><div style="width:560px;font-size:29px;font-weight:600">Scripted brain, handbook answers</div><div style="flex:1;height:46px;background:#F4F4F5;border-radius:23px;position:relative"><div style="width:64%;height:100%;background:var(--teal);border-radius:23px"></div><div style="position:absolute;left:80%;top:-8px;bottom:-8px;border-left:4px dashed var(--amber)"></div></div><b style="font-size:31px;width:300px">64% · target 80</b></div>
+  <div class="a" style="--d:1.4s;display:flex;align-items:center;gap:22px"><div style="width:560px;font-size:29px;font-weight:600">Live model, sample of 30</div><div style="flex:1;height:46px;background:#F4F4F5;border-radius:23px;position:relative"><div style="width:80%;height:100%;background:var(--lime);border-radius:23px"></div></div><b style="font-size:31px;width:300px">80%</b></div>
+ </div>
+ <p class="a" style="--d:1.8s;margin-top:40px;font-size:27px">Open: a second rater has not confirmed the labels, and the usability test with three new people has not run yet. The dashed line is the target.</p>
+ <div class="foot"><span>Counts and scores from 13 and 14 December 2026. Evaluation set: app/backend/eval</span><span class="no"></span></div>
+</section>
+
+<!-- 22 limits and next -->
+<section class="slide tint" data-notes="TIME 2 min. SAY: We want to say clearly what is not done. The administrator view, Keycloak sign-in, PostgreSQL, Thai language, and a reply typed in the Chatwoot screen reaching our records. These are the plan for Project II, together with the usability test and the full evaluation with two raters.">
+ <div class="over">Honest limits and next steps</div>
+ <h1 class="a">What is not built yet, and the plan</h1>
+ <div class="row" style="margin-top:54px;gap:36px;align-items:stretch">
+  <div class="card a" style="--d:.3s;flex:1;padding:40px"><div class="pill amber">Not built yet</div>
+   <ul style="margin-top:22px;padding-left:34px;display:flex;flex-direction:column;gap:20px"><li>Administrator view</li><li>Keycloak sign-in (today: our own accounts)</li><li>PostgreSQL with vector search (today: SQLite and keyword rules)</li><li>Thai language</li><li>A staff reply typed in the Chatwoot screen does not reach our records. Staff reply in our console.</li></ul>
+  </div>
+  <div class="card a" style="--d:.6s;flex:1;border-color:var(--teal);padding:40px"><div class="pill">Project II plan</div>
+   <ol style="margin-top:22px;padding-left:34px;display:flex;flex-direction:column;gap:20px"><li>Run the usability test with three new people</li><li>Label the 50 questions and 100 routing messages with two raters</li><li>Reach the targets: 90 percent routing, 80 percent correct answers</li><li>Move to Keycloak and PostgreSQL</li><li>Build the administrator view and Thai</li></ol>
+  </div>
+ </div>
+ <div class="note a" style="--d:1s;margin-top:50px;font-size:32px;padding:28px 36px">The prototype is real and tested. The gaps are listed, not hidden.</div>
+ <div class="foot"><span>Project I deliverables: prototype, tests, documentation, version control, plan</span><span class="no"></span></div>
+</section>
+
+<!-- 23 thanks -->
+<section class="slide dark" data-notes="TIME 1 min. SAY: Thank you. We are happy to answer questions, and we can show any part live.">
+ <div class="particles"><i style="left:8%;animation-duration:15s"></i><i style="left:24%;animation-duration:20s;animation-delay:-5s"></i><i style="left:46%;animation-duration:17s;animation-delay:-8s"></i><i style="left:67%;animation-duration:22s;animation-delay:-2s"></i><i style="left:90%;animation-duration:16s;animation-delay:-10s"></i></div>
+ <div style="position:absolute;left:110px;top:250px">
+  <h1 class="a" style="--d:.2s;font-size:130px;color:#fff;line-height:1">Thank you</h1>
+  <p class="a" style="--d:.6s;font-size:48px;margin-top:26px;color:#99F6E4;font-weight:600">Questions?</p>
+  <p class="a" style="--d:1s;font-size:28px;margin-top:70px;line-height:1.6">Wai Yan Lynn · Pyae Sone<br>Nang Ying Noom Lao · Myat Hsu Hnin</p>
+  <p class="a" style="--d:1.2s;font-size:24px;margin-top:24px">Group S · IT Project I · Krirk University · Instructor: Dr. Aftab Alam Janisar</p>
+ </div>
+ <svg style="position:absolute;right:190px;top:230px" width="560" height="630"><g class="float"><use href="#thal"/></g></svg>
+</section>

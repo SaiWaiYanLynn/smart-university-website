@@ -8,7 +8,7 @@ export function NewsList() {
     <PublicShell>
       <div className={`${wrap} py-10`}>
         <h1 className="text-heading-40 text-foreground">News</h1>
-        <p className="mt-3 text-body-16 text-muted-foreground">Notices for students and visitors. All items are sample data.</p>
+        <p className="mt-3 text-body-16 text-muted-foreground">Notices for students and visitors.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {NEWS.map((n) => (
             <Card key={n.slug} className="relative flex flex-col overflow-hidden hover:border-primary">

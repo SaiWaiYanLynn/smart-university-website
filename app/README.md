@@ -18,12 +18,12 @@ Then start both servers with one command and open http://127.0.0.1:5173 :
 app/dev.sh
 ```
 
-Demo accounts (the password is `thales`): student Wai Yan Lynn `67111411`, student John `67111422`, staff Sarah K. `sarah.k`.
-The login page has a button for each account. The sample data holds ten students, all with the same password, and eight of them are invented only for the staff pages. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
+Accounts (the password is `thales`): students Wai Yan Lynn `67111411` and John `67111422`; staff Sarah K. `sarah.k` (Student Services), Emma P. `emma.p` (Registrar), David T. `david.t` (Finance) and Lucy L. `lucy.l` (Library); instructors Dr. Adams `dr.adams` and Dr. Stone `dr.stone`.
+The login page asks for a username and a password. The sample data holds ten students, all with the same password, and eight of them are invented only for the staff pages. To put all sample data back to its start, send `POST /api/demo/reset` (for example `curl -X POST localhost:8000/api/demo/reset`).
 
 ## The assistant
 
-Without a key, the assistant answers with fixed rules and labels every answer "Scripted demonstration". To use a live model:
+Without a key, the assistant answers with fixed rules. With a key, a busy model falls back to the same rules and the chat shows a short "basic mode" note. To use a live model:
 
 1. Make a free key at https://openrouter.ai/keys . The free tier allows 20 requests a minute and 50 a day for one account.
 2. Copy `backend/.env.example` to `backend/.env` and write the key in it.
