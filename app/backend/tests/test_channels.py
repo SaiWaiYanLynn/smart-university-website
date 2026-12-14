@@ -120,21 +120,48 @@ def test_a_slip_photo_goes_to_staff_and_the_reply_comes_back_to_the_channel(clie
     client.post(f"/api/staff/conversations/{item['id']}/take", headers=staff)
     client.post(f"/api/staff/conversations/{item['id']}/reply", headers=staff, json={'text': 'The slip is correct. Thank you.'})
     assert chatwoot_fake[-1] == (7, 'The slip is correct. Thank you.')
-    before = len(chatwoot_fake)
     post(client, event('any news?'))
-    assert len(chatwoot_fake) == before  # a person owns the chat, so the assistant stays silent
+    assert chatwoot_fake[-1] == (7, channels.HANDLED)  # a person owns the chat: the assistant stays silent and says why, once
     assert client.get(f"/api/staff/conversations/{item['id']}", headers=staff).json()['channel'] == 'LINE'
 
 
-def test_a_web_slip_is_not_relayed_to_a_channel(client, chatwoot_fake):
+def link_both(client, h):
+    link(client, h, channel='Channel::Line', who='U-line-1', conv=7)
+    link(client, h, channel='Channel::Telegram', who='42', conv=9)
+
+
+def test_a_staff_reply_reaches_every_chat_app_of_the_student(client, chatwoot_fake):
     wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
-    link(client, wyl)
-    say(client, wyl, 'slip', upload_slip(client, wyl))
+    link_both(client, wyl)
+    say(client, wyl, 'slip', upload_slip(client, wyl))  # the student wrote on the web, and still reads LINE and Telegram
     cid = client.get('/api/staff/conversations', headers=staff).json()['items'][0]['id']
     client.post(f'/api/staff/conversations/{cid}/take', headers=staff)
-    before = len(chatwoot_fake)
+    n = len(chatwoot_fake)
     client.post(f'/api/staff/conversations/{cid}/reply', headers=staff, json={'text': 'ok'})
-    assert len(chatwoot_fake) == before
+    assert sorted(chatwoot_fake[n:]) == [(7, 'ok'), (9, 'ok')]
+
+
+def test_the_web_chat_is_shown_in_the_other_chat_apps(client, chatwoot_fake):
+    wyl = sign_in(client)
+    link_both(client, wyl)
+    n = len(chatwoot_fake)
+    say(client, wyl, 'How much do I owe?')
+    sent = chatwoot_fake[n:]
+    for conv in (7, 9):
+        assert (conv, 'You, on the web: How much do I owe?') in sent
+        assert any(c == conv and t.startswith('Your outstanding balance is 12,500 THB') for c, t in sent)
+    assert len(sent) == 4
+
+
+def test_a_message_in_one_chat_app_is_shown_in_the_other_but_not_in_itself(client, chatwoot_fake):
+    wyl = sign_in(client)
+    link_both(client, wyl)
+    n = len(chatwoot_fake)
+    post(client, event('What class do I have next?', channel='Channel::Line', who='U-line-1', conv=7))
+    sent = chatwoot_fake[n:]
+    assert [c for c, _t in sent if c == 7] and [c for c, _t in sent if c == 9] == [9, 9]
+    assert (9, 'You, on LINE: What class do I have next?') in sent
+    assert sum(1 for c, t in sent if c == 7 and t.startswith('You, on')) == 0  # LINE does not get its own words back
 
 
 def test_a_broken_photo_and_other_files_get_a_clear_answer(client, chatwoot_fake):
@@ -210,3 +237,23 @@ def test_a_public_server_does_not_allow_a_reset(client):
         assert client.post('/api/demo/reset').status_code == 403
     finally:
         settings.allow_reset = True
+
+
+def test_a_user_of_a_channel_hears_once_that_a_person_has_the_chat(client, chatwoot_fake):
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
+    link(client, wyl, channel='Channel::Telegram', who='42', conv=9)
+    fid = upload_slip(client, wyl)
+    say(client, wyl, 'Here is my slip.', fid)
+    n = len(chatwoot_fake)
+    post(client, event('hello?', channel='Channel::Telegram', who='42', conv=9))
+    assert chatwoot_fake[n:] == [(9, channels.WAITING)]
+    post(client, event('anyone there?', channel='Channel::Telegram', who='42', conv=9))
+    assert len(chatwoot_fake) == n + 1  # one line for each pause
+    cid = client.get('/api/staff/conversations', headers=staff).json()['items'][0]['id']
+    client.post(f'/api/staff/conversations/{cid}/take', headers=staff)
+    client.post(f'/api/staff/conversations/{cid}/reply', headers=staff, json={'text': 'We have your slip.'})
+    post(client, event('thanks', channel='Channel::Telegram', who='42', conv=9))
+    assert chatwoot_fake[-1] == (9, channels.HANDLED)
+    client.post(f'/api/staff/conversations/{cid}/release', headers=staff)
+    post(client, event('what class do i have next', channel='Channel::Telegram', who='42', conv=9))
+    assert chatwoot_fake[-1][1].startswith('Your next class is')  # the assistant answers again

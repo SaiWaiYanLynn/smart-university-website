@@ -9,7 +9,7 @@ import re
 import secrets
 import time
 
-from . import chatwoot, engine
+from . import chatwoot, engine, mirror
 from .config import now
 from .db import db, iso
 from .routes_chat import kind_of, sniff_image, store_image
@@ -25,6 +25,8 @@ LINKED = 'Linked. {name}, you can now ask me for help in this chat. Write help t
 BAD_CODE = 'That code is not valid or it has expired. Open Profile in the portal and get a new code.'
 NO_FILE = 'I can read text and photos of a payment slip. I cannot read other files.'
 PHOTO_LOST = 'I could not download your photo. Send it again, please.'
+WAITING = 'Your payment slip is waiting for a staff member. Your message has been passed on, and a person will reply here.'
+HANDLED = 'A staff member is handling this chat. Your message has been passed on, and the staff member will reply here.'
 
 
 def new_code(con, user_id: str) -> str:
@@ -89,8 +91,24 @@ async def handle(payload: dict) -> None:
             file_id = store_image(user['id'], image.get('extension') and f"photo.{image['extension']}" or 'photo', mime, data)
         messages = await engine.take_turn(con, kind_of(user), user, text or 'Here is my payment slip.', file_id, channel=channel)
         replies = [m['body'] for m in messages if m['sender'] == 'assistant']
+        if not replies:
+            replies = paused_notice(con, kind_of(user), user)
     for body in replies:
         await chatwoot.send(chat_id, body)
+    await mirror.send_all_async(user['id'], channel, mirror.lines(channel, text, replies, bool(attachments)))  # the other chat apps show the same conversation
+
+
+def paused_notice(con, kind: str, user) -> list[str]:
+    """While a person owns the chat the assistant stays silent, so a channel user gets one line that says why. One line for each pause, not for each message."""
+    conv = engine.conversation(con, kind, user)
+    if conv['owner'] == 'assistant':
+        return []
+    last = con.execute("SELECT sender, data FROM messages WHERE conversation_id = ? AND sender != 'user' ORDER BY id DESC LIMIT 1", (conv['id'],)).fetchone()
+    if last is not None and last['sender'] == 'system' and 'paused_notice' in (last['data'] or ''):
+        return []
+    text = WAITING if conv['owner'] == 'waiting' else HANDLED
+    engine.add_message(con, conv['id'], 'system', None, text, data={'kind': 'paused_notice'})
+    return [text]
 
 
 def push(con, user_id: str, text: str) -> int:
@@ -100,12 +118,8 @@ def push(con, user_id: str, text: str) -> int:
 
 
 def relay_staff(con, student_id: str, conversation_id: int, text: str) -> bool:
-    """A reply of a staff member goes to the channel where the student wrote last. A web chat needs no relay."""
-    last = con.execute("SELECT channel FROM messages WHERE conversation_id = ? AND sender = 'user' ORDER BY id DESC LIMIT 1", (conversation_id,)).fetchone()
-    if last is None or last['channel'] == 'web':
-        return False
-    link = con.execute('SELECT chatwoot_conversation_id FROM channel_links WHERE user_id = ? AND channel = ?', (student_id, last['channel'])).fetchone()
-    return bool(link and link['chatwoot_conversation_id'] and chatwoot.send_sync(link['chatwoot_conversation_id'], text))
+    """A reply of a staff member goes to every chat app that the student linked, because the student may read any of them. The web chat shows it by itself."""
+    return any([chatwoot.send_sync(cid, text) for cid in mirror.targets(con, student_id)])
 
 
 def channel_of(con, conversation_id: int) -> str:

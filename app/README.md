@@ -100,3 +100,7 @@ cd app/frontend && npx playwright test          # the journeys in a real browser
 - LINE and Telegram work through Chatwoot only when a Chatwoot server is connected. A staff member answers a slip photo from the staff console, and the reply goes back to the channel. Staff cannot yet answer in the Chatwoot screen and have our records follow.
 - The sign-in is a mock. There is no Keycloak, and the demo password is shared.
 - Not built: instructor and administrator views. The staff console is made for desktop and tablet.
+
+## One history in every chat
+
+A message in the web chat, in LINE or in Telegram is also shown in the other linked chats, as "You, on LINE: ..." followed by the answer. A reply of a staff member goes to every linked chat. While staff own a chat, a user of LINE or Telegram gets one line that says why the assistant is silent. Each mirrored message is one more outgoing message in Chatwoot, so it counts toward the push limit of the LINE account.

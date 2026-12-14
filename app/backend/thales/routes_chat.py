@@ -2,11 +2,11 @@
 import secrets
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import auth, engine, rights
+from . import auth, engine, mirror, rights
 from .config import now, settings
 from .db import db, iso
 
@@ -38,7 +38,7 @@ def get_thread(user=Depends(auth.current_user), after: int = 0):
 
 
 @router.post('/assistant/messages')
-async def post_message(body: MessageIn, user=Depends(auth.current_user)):
+async def post_message(body: MessageIn, background: BackgroundTasks, user=Depends(auth.current_user)):
     text = body.text.strip()
     if not text and body.file_id is None:
         raise HTTPException(422, 'Write a message first.')
@@ -51,6 +51,7 @@ async def post_message(body: MessageIn, user=Depends(auth.current_user)):
                 raise HTTPException(404, 'That file does not exist.')
         msgs = await engine.take_turn(con, kind_of(user), user, text or 'Here is my payment slip.', body.file_id)
         conv = engine.conversation(con, kind_of(user), user)
+        background.add_task(mirror.send_all, user['id'], 'web', mirror.lines('web', text, [m['body'] for m in msgs if m['sender'] == 'assistant'], body.file_id is not None))
         return {'messages': msgs, 'conversation': owner_json(con, conv)}
 
 
