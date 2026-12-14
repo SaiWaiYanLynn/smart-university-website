@@ -33,6 +33,32 @@ function Timetable({ s }: { s: StudiesData }) {
   )
 }
 
+/** Average of each semester as bars. The dashed line marks the average of 2.00 that a student needs to graduate. */
+function Trend({ semesters }: { semesters: StudiesData['semesters'] }) {
+  const list = [...semesters].reverse()
+  if (list.length < 2) return null
+  const summary = list.map((x) => `${x.name} ${x.gpa.toFixed(2)}`).join(', ')
+  return (
+    <Card className="p-6">
+      <h2 className="text-heading-20 text-foreground">Average by semester</h2>
+      <p className="mt-1 text-body-14 text-muted-foreground">The dashed line is the average of 2.00 that you need to graduate.</p>
+      <div role="img" aria-label={`Average by semester: ${summary}`} className="relative mt-8 flex h-40 gap-3 border-b border-border sm:gap-6">
+        <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-border-strong" style={{ bottom: '50%' }} />
+        {list.map((x) => {
+          const pct = (x.gpa / 4) * 100
+          return (
+            <div key={x.name} className="relative h-full flex-1">
+              <span aria-hidden className="absolute left-0 right-0 text-center text-label-12 text-foreground" style={{ bottom: `calc(${pct}% + 4px)` }}>{x.gpa.toFixed(2)}</span>
+              <span aria-hidden className="absolute bottom-0 left-1/2 w-full max-w-16 -translate-x-1/2 rounded-t-md bg-primary" style={{ height: `${pct}%` }} />
+            </div>
+          )
+        })}
+      </div>
+      <div aria-hidden className="mt-2 flex gap-3 sm:gap-6">{list.map((x) => <span key={x.name} className="flex-1 text-center text-body-12 text-muted-foreground">{x.name.replace('Semester ', '')}</span>)}</div>
+    </Card>
+  )
+}
+
 function Grades({ s }: { s: StudiesData }) {
   if (s.gpa === null) return <EmptyState title="No grade yet">Grades show here after the Registrar publishes them.</EmptyState>
   return (
@@ -42,6 +68,7 @@ function Grades({ s }: { s: StudiesData }) {
         <StatCard label="Credits earned" value={`${s.credits} of ${s.required}`} note={`${s.required - s.credits} credits left`} />
         <StatCard label="This semester" value={`${s.timetable.length} courses`} note={`${s.semester}, in progress`} />
       </div>
+      <Trend semesters={s.semesters} />
       {s.semesters.map((sem) => (
         <section key={sem.name}>
           <h2 className="mb-3 text-heading-20 text-foreground">{sem.name} <span className="text-body-14 text-muted-foreground">Average {sem.gpa.toFixed(2)}</span></h2>

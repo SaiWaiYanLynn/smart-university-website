@@ -99,7 +99,7 @@ export interface Loan {
 
 export interface Library {
   loans: Loan[]
-  books: { id: number; title: string; author: string; available: number; copies: number }[]
+  books: { id: number; title: string; author: string; subject: string; available: number; copies: number }[]
 }
 
 export interface Fees {

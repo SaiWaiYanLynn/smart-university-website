@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AssistantLink } from '../components/AssistantPopup'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, buttonClass, Card, DemoLabel, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatusPill } from '../components/ui'
+import { Banner, Button, buttonClass, Card, DemoLabel, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatCard, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { withThinkingTime } from '../lib/assistant'
 import { useAuth } from '../lib/auth'
@@ -12,17 +12,39 @@ import { thb } from '../lib/format'
 import type { AuditItem, QueueItem, StaffConversation, StaffConversationRow, Thread } from '../lib/types'
 
 /* ---------- Queue ---------- */
+type QueueTab = 'all' | 'chat' | 'request'
+
 export function Queue() {
   const navigate = useNavigate()
+  const [tab, setTab] = useState<QueueTab>('all')
   const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: QueueItem[] }>('/staff/queue'), refetchInterval: 5000 })
+  const all = q.data?.items ?? []
+  const items = all.filter((i) => tab === 'all' || i.kind === tab)
+  const chatsWaiting = all.filter((i) => i.kind === 'chat' && i.state === 'Waiting for staff').length
+  const toReview = all.filter((i) => i.kind === 'request' && (i.state === 'Submitted' || i.state === 'Under review')).length
+  const ready = all.filter((i) => i.state === 'Ready').length
   return (
     <div>
       <PageHeader title="Queue" subtitle="Chats and requests that wait for a person." action={<AssistantLink to="/staff/assistant" className={buttonClass('accent')}>Ask the assistant</AssistantLink>} />
+      {q.data && (
+        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <StatCard tone={chatsWaiting > 0 ? 'primary' : 'plain'} label="Chats waiting" value={String(chatsWaiting)} note={chatsWaiting > 0 ? 'A student needs a person' : 'No chat waits'} />
+          <StatCard label="Requests to review" value={String(toReview)} note="Submitted or under review" />
+          <StatCard label="Ready to collect" value={String(ready)} note="Waiting for the student" />
+          <StatCard label="In the queue" value={String(all.length)} note="Chats and requests" />
+        </div>
+      )}
       <div className="mt-6">
-        {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading the queue" /> : q.data.items.length === 0 ? (
+        <FilterChips<QueueTab> label="Filter the queue" value={tab} onChange={setTab} items={[
+          { key: 'all', label: 'All', count: q.data ? all.length : undefined },
+          { key: 'chat', label: 'Chats', count: q.data ? all.filter((i) => i.kind === 'chat').length : undefined },
+          { key: 'request', label: 'Requests', count: q.data ? all.filter((i) => i.kind === 'request').length : undefined }]} />
+      </div>
+      <div className="mt-4">
+        {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading the queue" /> : items.length === 0 ? (
           <EmptyState title="Nothing waits for you">New chats and requests show here.</EmptyState>
         ) : (
-          <ResponsiveTable rows={q.data.items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => navigate(i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`, { state: { fromQueue: true } })} columns={[
+          <ResponsiveTable rows={items} rowKey={(i) => `${i.kind}-${i.id}`} onRowClick={(i) => navigate(i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`, { state: { fromQueue: true } })} columns={[
             { header: 'Item', cell: (i) => <Link to={i.kind === 'chat' ? `/staff/conversations/${i.id}` : `/staff/requests/${i.id}`} state={{ fromQueue: true }} onClick={(e) => e.stopPropagation()} className="text-primary underline-offset-4 hover:underline">{i.title}</Link> },
             { header: 'State', cell: (i) => <StatusPill tone={i.state === 'Waiting for staff' ? 'warning' : i.state === 'Staff handling' ? 'info' : i.state === 'Ready' ? 'success' : 'neutral'}>{i.state}</StatusPill> },
             { header: 'Waiting', cell: (i) => <span className="text-muted-foreground">{i.ago}</span> }]} />

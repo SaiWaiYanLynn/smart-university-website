@@ -76,7 +76,7 @@ def test_questions_reach_the_right_tool(client, question, expected):
 
 def test_the_catalogue_search_counts_free_copies(client):
     books = client.get('/api/library?q=architecture', headers=sign_in(client)).json()['books']
-    assert books == [{'id': 1, 'title': 'Clean Architecture', 'author': 'Robert C. Martin', 'available': 2, 'copies': 3}]
+    assert books == [{'id': 1, 'title': 'Clean Architecture', 'author': 'Robert C. Martin', 'subject': 'software engineering', 'available': 2, 'copies': 3}]
 
 
 def test_a_long_search_still_finds_the_book(client):

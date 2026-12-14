@@ -162,6 +162,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
             con.execute("UPDATE slots SET status='booked' WHERE id=?", (slot['id'],))
             con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)', (slot['id'], uid, people, iso(start - timedelta(days=1))))
     students = [u for u in USERS if u[2] == 'student']
+    history: list[tuple] = []  # audit records of the days before today, written in time order after the loop
     paid_days = iter((13, 11, 8, 6, 5, 1))  # days before today on which Student Services recorded each payment
     for u in students:
         uid, name, no = u[0], u[1], u[6]
@@ -171,8 +172,21 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         at = iso(day0 - timedelta(days=next(paid_days)) + timedelta(hours=10, minutes=20))
         con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (cur.lastrowid,))
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, TUITION, 'u_sk', at))
-        con.execute('INSERT INTO audit (at, actor_id, actor_name, action, target, detail) VALUES (?,?,?,?,?,?)',
-                    (at, 'u_sk', 'Siriporn K.', 'payment.record', f'charge {cur.lastrowid}', f'{name} {no} {TUITION} THB'))
+        history.append((at, 'u_sk', 'Siriporn K.', 'payment.record', f'charge {cur.lastrowid}', f'{name} {no} {TUITION} THB'))
+    def at_day(days: int, hour: int, minute: int) -> str:
+        return iso(day0 - timedelta(days=days) + timedelta(hours=hour, minutes=minute))
+    history += [
+        (at_day(11, 10, 5), 'u_wyl', 'Wai Yan Lynn', 'request.create', 'REQ-2026-0455', 'Enrollment certificate, collect at the Registrar'),
+        (at_day(8, 9, 20), 'u_sk', 'Siriporn K.', 'request.state', 'REQ-2026-0455', 'Submitted to under review'),
+        (at_day(6, 15, 40), 'u_sk', 'Siriporn K.', 'request.state', 'REQ-2026-0455', 'Under review to ready'),
+        (at_day(5, 9, 30), 'u_wyl', 'Wai Yan Lynn', 'read.timetable', 'own record', 'Timetable of Semester 1/2026'),
+        (at_day(3, 20, 12), 'u_wyl', 'Wai Yan Lynn', 'read.loans', 'own record', 'Two books on loan'),
+        (at_day(2, 11, 34), 'u_wyl', 'Wai Yan Lynn', 'booking.create', 'Library Room B2', 'Study room for 3 people'),
+        (at_day(1, 14, 31), 'u_wyl', 'Wai Yan Lynn', 'request.create', 'REQ-2026-0481', 'Official transcript, 2 copies'),
+        (at_day(1, 14, 33), 'u_wyl', 'Wai Yan Lynn', 'read.balance', 'own record', 'Outstanding balance of Semester 1/2026'),
+    ]
+    for row in sorted(history):
+        con.execute('INSERT INTO audit (at, actor_id, actor_name, action, target, detail) VALUES (?,?,?,?,?,?)', row)
     for desc, due, paid_at in (('Tuition, Semester 1/2025', '2025-06-27', '2025-06-20T10:15:00'), ('Tuition, Semester 2/2025', '2025-11-27', '2025-11-18T09:40:00')):
         cur = con.execute("INSERT INTO charges (user_id, description, amount, due_date, status) VALUES (?,?,?,?, 'paid')", ('u_wyl', desc, 12500, due))
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, 12500, 'u_sk', paid_at))

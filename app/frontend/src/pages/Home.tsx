@@ -2,7 +2,7 @@ import { CalendarCheck, ClipboardList, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Photo, PublicShell, wrap } from '../components/Public'
 import { buttonClass, Card, DemoLabel } from '../components/ui'
-import { CAMPUS, FACULTIES, NEWS, PROGRAMS } from '../content/site'
+import { CAMPUS, FACULTIES, NEWS, PROGRAMS, VOICES } from '../content/site'
 
 const STATS = [[String(PROGRAMS.length), 'Programs, from bachelor to MBA'], [String(FACULTIES.length), 'Faculties on one campus'], ['9,800', 'Students from 31 countries'], ['420', 'Academic and support staff']]
 const SERVICES = [
@@ -79,6 +79,19 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <section aria-labelledby="voices" className={`${wrap} py-12`}>
+        <h2 id="voices" className="text-heading-24 text-foreground">What students say</h2>
+        <p className="mt-1 text-body-14 text-muted-foreground">Sample quotes for this demonstration.</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          {VOICES.map((v) => (
+            <Card key={v.name} className="p-6">
+              <p className="text-body-14 text-foreground">&ldquo;{v.quote}&rdquo;</p>
+              <p className="mt-4 text-label-14 text-foreground">{v.name}</p>
+              <p className="text-body-12 text-muted-foreground">{v.study}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
       <div className={`${wrap} grid gap-10 py-12 lg:grid-cols-[2fr_1fr]`}>
         <section aria-labelledby="news">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -98,6 +111,7 @@ export default function Home() {
           <ul className="mt-4 space-y-3">
             {DATES.map(([date, what]) => (<li key={date} className="card-enter rounded-lg border border-border bg-surface p-4"><p className="text-label-14 text-primary">{date}</p><p className="text-body-14 text-foreground">{what}</p></li>))}
           </ul>
+          <p className="mt-4 text-body-14"><Link to="/calendar" className="text-primary underline">See the full academic calendar</Link></p>
         </section>
       </div>
     </PublicShell>

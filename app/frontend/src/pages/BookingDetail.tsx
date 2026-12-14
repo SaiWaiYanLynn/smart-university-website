@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Banner, Button, Card, Dialog, ErrorState, LoadingBlock, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { stamp } from '../lib/format'
+import { downloadIcs, makeIcs } from '../lib/ics'
 import type { Booking } from '../lib/types'
 import { BOOKING_LABEL, BOOKING_TONE } from './Dashboard'
 
@@ -41,6 +43,16 @@ export default function BookingDetail() {
             </ul>
           </Card>
         </div>
+        <div className="h-fit space-y-6">
+        {b.status === 'confirmed' && (
+          <Card className="p-6">
+            <h2 className="text-heading-20 text-foreground">Add to your calendar</h2>
+            <p className="mt-2 text-body-12 text-muted-foreground">Download a calendar file. It opens in Apple, Google and Outlook calendars.</p>
+            <Button variant="outline" className="mt-4 w-full" onClick={() => downloadIcs(`${b.reference}.ics`, makeIcs({ uid: b.reference, title: `Study room ${b.room}`, day: b.start_at.slice(0, 10), start: b.start, end: b.end, place: `${b.room}, ${b.place}`, note: `Access code ${b.access_code}. Reference ${b.reference}.` }))}>
+              <CalendarPlus className="size-4" aria-hidden />Add to calendar
+            </Button>
+          </Card>
+        )}
         <Card className="h-fit p-6">
           <h2 className="text-heading-20 text-foreground">Cancel your booking</h2>
           <p className="mt-2 text-body-12 text-muted-foreground">You can cancel up to 2 hours before it starts. After that the room is held for your group.</p>
@@ -48,6 +60,7 @@ export default function BookingDetail() {
           <Button variant="destructive" className="mt-4 w-full" disabled={b.status !== 'confirmed'} onClick={() => { cancel.reset(); setOpen(true) }}>Cancel booking</Button>
           {b.status !== 'confirmed' && <p className="mt-2 text-body-12 text-muted-foreground">This booking is {BOOKING_LABEL[b.status].toLowerCase()}.</p>}
         </Card>
+        </div>
       </div>
 
       <Dialog open={open} title="Cancel this booking?" onClose={() => setOpen(false)}

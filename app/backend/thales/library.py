@@ -89,7 +89,7 @@ def search(con, query: str) -> list[dict]:
     if not found:
         longer = [w for w in words if len(w) > 3 and w not in ('about', 'book', 'with')]
         found = [r for r in rows if any(w in text[r['id']] for w in longer)]
-    return [{'id': r['id'], 'title': r['title'], 'author': r['author'], 'available': r['free'], 'copies': r['copies']} for r in found]
+    return [{'id': r['id'], 'title': r['title'], 'author': r['author'], 'subject': r['subject'], 'available': r['free'], 'copies': r['copies']} for r in found]
 
 
 def renew(con, user, loan_id: int) -> tuple[bool, str]:

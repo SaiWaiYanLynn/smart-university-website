@@ -61,6 +61,7 @@ export function StudentShell() {
 
   return (
     <div className="min-h-screen bg-background">
+      <a href="#main" className="sr-only z-50 rounded-md bg-surface px-4 py-2 text-label-14 text-foreground shadow-md focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to the main content</a>
       <header onKeyDown={closeMenuOnEscape} className="sticky top-0 z-40 border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 md:px-6">
           <Link to="/dashboard" onClick={() => setOpen(false)}><Logo compactOnSmallScreen /></Link>
@@ -103,7 +104,7 @@ export function StudentShell() {
           </div>
         </nav>
       </header>
-      <main className="mx-auto max-w-[1120px] px-4 py-8 md:px-6 md:py-10"><Outlet /></main>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1120px] px-4 py-8 outline-none md:px-6 md:py-10"><Outlet /></main>
     </div>
   )
 }

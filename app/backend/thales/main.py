@@ -1,3 +1,4 @@
+import mimetypes
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,6 +14,9 @@ from .routes_channels import router as channels_router
 from .routes_chat import router as chat_router
 from .routes_staff import router as staff_router
 from .routes_student import router as student_router
+
+# Some server images do not know webp, so the browser would get a generic file type.
+mimetypes.add_type('image/webp', '.webp')
 
 @asynccontextmanager
 async def lifespan(_app):

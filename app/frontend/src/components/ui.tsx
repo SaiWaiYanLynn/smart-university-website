@@ -30,12 +30,12 @@ export function Card({ className, children }: { className?: string; children: Re
 }
 
 export function StatCard({ label, value, note, tone = 'plain', to }: { label: string; value: string; note: string; tone?: 'plain' | 'primary'; to?: string }) {
-  const box = clsx('card-enter block rounded-lg border p-6', tone === 'primary' ? 'border-border bg-primary-subtle' : 'border-border bg-surface')
+  const box = clsx('card-enter block rounded-lg border p-4 sm:p-6', tone === 'primary' ? 'border-border bg-primary-subtle' : 'border-border bg-surface')
   const content = (
     <>
       <p className="text-body-12 text-muted-foreground">{label}</p>
-      <p className="mt-1 text-heading-32 text-foreground">{value}</p>
-      <p className="mt-1 text-body-14 text-muted-foreground">{note}</p>
+      <p className="mt-1 text-heading-24 text-foreground sm:text-heading-32">{value}</p>
+      <p className="mt-1 text-body-12 text-muted-foreground sm:text-body-14">{note}</p>
     </>
   )
   return to ? <Link to={to} className={clsx(box, 'card-interactive hover:border-primary')}>{content}</Link> : <div className={box}>{content}</div>

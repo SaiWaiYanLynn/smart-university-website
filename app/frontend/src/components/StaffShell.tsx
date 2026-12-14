@@ -59,6 +59,7 @@ export function StaffShell() {
   )
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[240px_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
+      <a href="#main" className="sr-only z-50 rounded-md bg-surface px-4 py-2 text-label-14 text-foreground shadow-md focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to the main content</a>
       <aside className="hidden border-r border-border bg-surface md:sticky md:top-0 md:row-span-2 md:col-start-1 md:row-start-1 md:flex md:h-screen md:flex-col md:justify-between md:p-4">
         <div className="space-y-6"><Logo subtitle="Staff console" />{nav}</div>
         {account}
@@ -71,7 +72,7 @@ export function StaffShell() {
         </div>
       </header>
       <div id="staff-mobile-menu" onKeyDown={closeMenuOnEscape} className={clsx('space-y-4 border-b border-border bg-surface p-4 md:hidden', !open && 'hidden')}>{open && <>{nav}{account}</>}</div>
-      <main className="min-w-0 px-4 py-6 md:col-start-2 md:row-start-2 md:px-8 md:py-8">
+      <main id="main" tabIndex={-1} className="min-w-0 px-4 py-6 outline-none md:col-start-2 md:row-start-2 md:px-8 md:py-8">
         {alert && (
           <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-warning bg-warning-subtle p-4 text-warning-subtle-foreground">
             <Bell aria-hidden className="size-5 shrink-0" />

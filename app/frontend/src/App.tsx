@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AssistantPopup } from './components/AssistantPopup'
 import { StudentShell } from './components/AppShell'
@@ -13,7 +14,10 @@ import Fees from './pages/Fees'
 import Handbook from './pages/Handbook'
 import Home from './pages/Home'
 import Library from './pages/Library'
+import Admissions from './pages/Admissions'
+import Calendar from './pages/Calendar'
 import Campus from './pages/Campus'
+import Contact from './pages/Contact'
 import Login, { homeFor } from './pages/Login'
 import { NewsArticle, NewsList } from './pages/News'
 import Programs from './pages/Programs'
@@ -68,8 +72,30 @@ function Start() {
   return user ? <Navigate to={homeFor(user)} replace /> : <Home />
 }
 
+// One title for every page, so the browser tab and the history say where the user is.
+const TITLES: [RegExp, string][] = [
+  [/^\/login/, 'Log in'], [/^\/programs/, 'Programs'], [/^\/news/, 'News'], [/^\/campus/, 'Campus'], [/^\/admissions/, 'Admissions'], [/^\/calendar/, 'Academic calendar'], [/^\/contact/, 'Contact'], [/^\/handbook/, 'Student Handbook'],
+  [/^\/dashboard/, 'Dashboard'], [/^\/assistant/, 'Assistant'], [/^\/studies/, 'Studies'], [/^\/library/, 'Library'], [/^\/fees/, 'Fees'],
+  [/^\/requests\/.+/, 'Request'], [/^\/requests/, 'My requests'], [/^\/bookings\/new/, 'Book a study room'], [/^\/bookings\/.+/, 'Booking'], [/^\/bookings/, 'My bookings'],
+  [/^\/notifications/, 'Notifications'], [/^\/profile/, 'Profile'],
+  [/^\/staff\/queue/, 'Queue'], [/^\/staff\/conversations/, 'Conversations'], [/^\/staff\/assistant/, 'Assistant'], [/^\/staff\/audit/, 'Audit log'], [/^\/staff\/requests/, 'Request'], [/^\/staff\/profile/, 'Profile'],
+]
+function TitleSync() {
+  const { pathname, hash } = useLocation()
+  // A new page starts at the top. A link with a hash, such as a handbook section, scrolls to that place instead.
+  useEffect(() => { if (!hash) window.scrollTo(0, 0) }, [pathname, hash])
+  useEffect(() => {
+    const page = TITLES.find(([re]) => re.test(pathname))?.[1]
+    const staff = pathname.startsWith('/staff')
+    document.title = page ? `${page} | ${staff ? 'Staff console, ' : ''}Thales University` : 'Thales University'
+  }, [pathname])
+  return null
+}
+
 export default function App() {
   return (
+    <>
+    <TitleSync />
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/login" element={<Login />} />
@@ -77,6 +103,9 @@ export default function App() {
       <Route path="/news" element={<NewsList />} />
       <Route path="/news/:slug" element={<NewsArticle />} />
       <Route path="/campus" element={<Campus />} />
+      <Route path="/admissions" element={<Admissions />} />
+      <Route path="/calendar" element={<Calendar />} />
+      <Route path="/contact" element={<Contact />} />
       <Route element={<PortalLayout />}>
         <Route path="/handbook" element={<Handbook />} />
         <Route element={<Protected role="student" />}>
@@ -114,5 +143,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   )
 }
