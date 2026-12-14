@@ -10,8 +10,8 @@ DAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday')
 
 # (weekday, start, end, code, title, room, teacher)
 _ICT_YEAR_3 = [
-    (0, '13:00', '16:00', 'ICT402', 'Artificial Intelligence', 'Room 4-301', 'Dr. Suda'),
-    (1, '13:00', '16:00', 'ICT440', 'Project Studio', 'Studio 2', 'Dr. Anan'),
+    (0, '13:00', '16:00', 'ICT402', 'Artificial Intelligence', 'Room 4-301', 'Dr. Stone'),
+    (1, '13:00', '16:00', 'ICT440', 'Project Studio', 'Studio 2', 'Dr. Adams'),
     (2, '13:00', '16:00', 'ICT411', 'Cloud Computing', 'Room 5-102', 'Dr. Kanda'),
     (3, '09:00', '12:00', 'ICT430', 'Mobile Applications', 'Lab 2', 'Dr. Pimchai'),
     (4, '09:00', '12:00', 'ICT450', 'Technical English', 'Room 3-204', 'Ms. Ratana'),

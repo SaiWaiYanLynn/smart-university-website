@@ -11,6 +11,7 @@ from datetime import datetime
 from . import tools as T
 from .brains import BrainUnavailable, Context, LiveBrain, Reply, ScriptedBrain, ToolCall
 from .common import audit, notify, parse
+from .rights import OWNER, can
 from .config import now, settings
 from .db import iso, tx
 
@@ -22,16 +23,41 @@ ACTION = {'propose_booking': ({'book'}, {'room', 'booking'}),
           'propose_record_payment': ({'record', 'update'}, {'payment', 'database'}),
           'propose_renew_loan': ({'renew'}, {'book', 'loan'}),
           'propose_send_reminders': ({'send'}, {'them', 'reminder', 'reminders'}),
+          'propose_send_absence_warnings': ({'send'}, {'them', 'warning', 'warnings'}),
           'propose_request': ({'request', 'submit', 'order', 'send'}, {'document', 'transcript', 'certificate', 'letter', 'card'})}
 NO = re.compile(r"^\s*(no|nope|n|cancel|stop|don'?t|do not|not now|never mind|no,? (thanks|thank you|don'?t))\s*[.!]*\s*$", re.I)
 HELP = re.compile(r'^\s*/?(help|start|menu)\s*[.!?]*\s*$', re.I)
 HELP_TEXT = {
     'student': 'Here is what I can do for you:\nBook or cancel a study room.\nRequest a document, for example a transcript.\nShow your fee balance, timetable, grades and library loans.\nRenew a library book, or search the catalogue.\n'
-               'Answer questions about the rules in the Student Handbook.\nSend a photo of your payment slip, and a staff member checks it.\nBefore every change I ask for a yes.',
-    'staff': 'Here is what I can do for you:\nList the students who have not paid the tuition.\nSend a fee reminder after your yes.\nRecord a payment after you checked a slip.\nAnswer questions about the rules in the Student Handbook.\nBefore every change I ask for a yes.'}
+               'Answer questions about the rules in the Student Handbook.\nSend a photo of your payment slip, and a staff member checks it.\nBefore every change I ask for a yes.'}
+INSTRUCTOR_HELP = ('Here is what I can do for you:\nShow your classes and your next class.\nShow who is below 80 percent attendance or at the limit.\nShow your advisees with grades, fees and attendance flags.\n'
+                   'Send an absence warning after your yes.\nAnswer questions about the rules in the Student Handbook.\nBefore every change I ask for a yes.')
 SLIP_REPLY = 'Thank you. A staff member from Student Services will check your slip and reply here.'
 PAUSED = 'While a staff member handles this conversation, the assistant is paused.'
 BUSY = 'The assistant is busy now. Try again in a minute, or ask Student Services for help.'
+
+
+def refusal_text(user, spec) -> str:
+    """Says why a tool is not for this account. A staff member is told which unit handles it."""
+    if user['role'] == 'staff' and spec is not None and spec.right:
+        return f"That is not part of the work of {user['unit']}. Ask {OWNER[spec.right]}."
+    return 'I cannot do that with your account.'
+
+
+def help_text(user) -> str:
+    if user['role'] == 'instructor':
+        return INSTRUCTOR_HELP
+    if user['role'] != 'staff':
+        return HELP_TEXT['student']
+    lines = ['Here is what I can do for you:']
+    if can(user, 'payments'):
+        lines += ['List the students who have not paid the tuition.', 'Send a fee reminder after your yes.', 'Record a payment after you checked a slip.']
+    if can(user, 'requests'):
+        lines.append('List the document requests that wait for a review.')
+    if can(user, 'library'):
+        lines.append('List the library loans that are overdue or due soon.')
+    lines += ['Answer questions about the rules in the Student Handbook.', 'Before every change I ask for a yes.']
+    return '\n'.join(lines)
 
 
 def is_yes(text: str, tool: str) -> bool:
@@ -121,10 +147,10 @@ async def take_turn(con, kind: str, user, text: str, file_id: int | None = None,
             return thread(con, conv['id'], first - 1)
 
     if HELP.match(text):
-        add_message(con, conv['id'], 'assistant', 'Assistant', HELP_TEXT.get(user['role'], HELP_TEXT['staff']), mode='rule', trace=[T.step('Supervisor', 'Answered a help request. No tool was needed')])
+        add_message(con, conv['id'], 'assistant', 'Assistant', help_text(user), mode='rule', trace=[T.step('Supervisor', 'Answered a help request. No tool was needed')])
         return thread(con, conv['id'], first - 1)
 
-    ctx = Context(user=dict(user), history=history(con, conv['id']), tools=T.tools_for(user['role']))
+    ctx = Context(user=dict(user), history=history(con, conv['id']), tools=T.tools_for(user))
     decision, used, note = None, None, None
     for b in brains():
         try:
@@ -149,10 +175,10 @@ async def take_turn(con, kind: str, user, text: str, file_id: int | None = None,
 
     assert isinstance(decision, ToolCall)
     spec = T.TOOLS.get(decision.name)
-    if spec is None or user['role'] not in spec.roles:
+    if spec is None or not T.allowed(user, spec):
         with tx(con):
-            audit(con, user, 'blocked.tool', decision.name, f"Role {user['role']} cannot call this tool")
-        add_message(con, conv['id'], 'assistant', 'Assistant', 'I cannot do that with your account.', mode=used.mode, trace=trace_note + [
+            audit(con, user, 'blocked.tool', decision.name, f"Role {user['role']}, unit {user['unit']}, cannot call this tool" if user['role'] == 'staff' else f"Role {user['role']} cannot call this tool")
+        add_message(con, conv['id'], 'assistant', 'Assistant', refusal_text(user, spec), mode=used.mode, trace=trace_note + [
             T.step('Supervisor', 'Removed a tool that your role cannot use'), T.step('Audit', 'Logged the blocked call with your ID')])
         return thread(con, conv['id'], first - 1)
     outcome = spec.run(con, user, decision.args)
@@ -168,6 +194,10 @@ async def take_turn(con, kind: str, user, text: str, file_id: int | None = None,
 
 async def run_pending(con, conv, user, pending, first: int) -> list[dict]:
     spec = T.TOOLS[pending['tool']]
+    if not T.allowed(user, spec):  # the account may have changed since the question
+        con.execute("UPDATE pending_actions SET status = 'dropped' WHERE id = ?", (pending['id'],))
+        add_message(con, conv['id'], 'assistant', 'Assistant', refusal_text(user, spec), mode='rule', trace=[T.step('Supervisor', 'Your account may not do this. Nothing was changed')])
+        return thread(con, conv['id'], first - 1)
     con.execute("UPDATE pending_actions SET status = 'done' WHERE id = ?", (pending['id'],))
     try:
         outcome = spec.apply(con, user, json.loads(pending['args']))

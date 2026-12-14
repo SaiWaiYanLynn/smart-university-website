@@ -111,7 +111,7 @@ def test_other_events_are_ignored(client, chatwoot_fake):
 
 
 def test_a_slip_photo_goes_to_staff_and_the_reply_comes_back_to_the_channel(client, chatwoot_fake):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     link(client, wyl)
     post(client, event('', attachments=[{'file_type': 'image', 'extension': 'png', 'data_url': 'https://chat.test/photo.png'}]))
     assert 'A staff member from Student Services will check your slip' in chatwoot_fake[-1][1]
@@ -127,7 +127,7 @@ def test_a_slip_photo_goes_to_staff_and_the_reply_comes_back_to_the_channel(clie
 
 
 def test_a_web_slip_is_not_relayed_to_a_channel(client, chatwoot_fake):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     link(client, wyl)
     say(client, wyl, 'slip', upload_slip(client, wyl))
     cid = client.get('/api/staff/conversations', headers=staff).json()['items'][0]['id']
@@ -146,7 +146,7 @@ def test_a_broken_photo_and_other_files_get_a_clear_answer(client, chatwoot_fake
 
 
 def test_staff_use_the_assistant_in_a_channel_with_their_own_tools(client, chatwoot_fake):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     link(client, staff, channel='Channel::Telegram', who='999', conv=11)
     post(client, event('Who has not paid the tuition?', channel='Channel::Telegram', who='999', conv=11))
     assert chatwoot_fake[-1][1].startswith('4 students have not paid')
@@ -155,7 +155,7 @@ def test_staff_use_the_assistant_in_a_channel_with_their_own_tools(client, chatw
 
 
 def test_a_reminder_also_reaches_the_linked_channels(client, chatwoot_fake):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     link(client, wyl)
     say(client, staff, 'Send them a reminder.')
     say(client, staff, 'yes')
@@ -178,7 +178,7 @@ def test_help_lists_what_the_assistant_does_and_needs_no_model(client, chatwoot_
     for word in ('help', '/start', 'Menu'):
         post(client, event(word))
         assert chatwoot_fake[-1][1].startswith('Here is what I can do for you:') and 'Renew a library book' in chatwoot_fake[-1][1]
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     link(client, staff, who='U-staff', conv=12)
     post(client, event('help', who='U-staff', conv=12))
     assert 'Record a payment' in chatwoot_fake[-1][1] and 'study room' not in chatwoot_fake[-1][1]

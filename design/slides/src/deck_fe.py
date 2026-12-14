@@ -73,7 +73,7 @@ def make():
         'Eight parts. We start with who the interface is for, then the main feature, the agent that acts, then the visual foundations, then the theory, then accessibility, then every screen, then how it is built, then the proof.', mins=1))
     rows = [
         ('1', 'Users and goals', 'Who it is for and what the research asked of the interface', '3 slides'),
-        ('2', 'The main feature: the assistant that acts', 'Answers with sources, reads records, changes them after a yes', '11 slides'),
+        ('2', 'The main feature: the assistant that acts', 'Answers with sources, reads records, changes them after a yes', '15 slides'),
         ('3', 'Visual foundations', 'Tokens, colour, contrast, type, spacing, dark mode', '7 slides'),
         ('4', 'Laws and theories', 'Fitts, Hick, Miller, Gestalt, Doherty and more, with proof', '11 slides'),
         ('5', 'Accessibility', 'WCAG 2.2 AA, and what the scanner found', '3 slides'),
@@ -91,13 +91,13 @@ def make():
         yy += 96
 
     # ------------------------------------------------------------------ 3 users
-    s, y = new(d, 'Four kinds of user, two built fully, one persona', 'Users', 'Users', N(
-        'Design starts with the user. We have four roles. The student and staff views are built. Guests read the public site. Instructor and administrator views are planned for Project II, and we say so openly.', prove='CLAUDE.md sections 4 and 6, the 17-site survey.', mins=1.5))
+    s, y = new(d, 'Four kinds of user, all built, one persona', 'Users', 'Users', N(
+        'Design starts with the user. We have four kinds of user and all four are built. Guests read the public site. Students use the portal and the assistant. Staff work in one of four units, and each unit sees only its own work. Instructors see their classes and advisees. The administrator view is planned for Project II, and we say so openly.', prove='CLAUDE.md sections 4 and 6, the 17-site survey.', mins=1.5))
     cols = [
         ('Guest', 'Reads the public site and applies. Never uses the assistant.', 'Home, Programs, Admissions, News, Campus, Contact, Calendar', 'Built', C['green']),
         ('Student', 'Does things by conversation or by pages: fees, requests, rooms, library.', 'Dashboard, Assistant, Studies, Library, Fees, Requests, Bookings, Handbook', 'Built', C['green']),
-        ('Staff', 'Handles chats and requests together, records payments after a yes.', 'Queue, Conversations, Assistant, Request states, Audit log', 'Built', C['green']),
-        ('Instructor and administrator', 'Advisees, attendance, accounts and system questions.', 'Planned for Project II', 'Not built', C['amber']),
+        ('Staff', 'Works in one of four units: Student Services, Registrar, Finance or Library. Each unit sees only its own work.', 'Queue, Conversations, Unpaid fees, Library loans, Audit log', 'Built', C['green']),
+        ('Instructor', 'Sees own classes, attendance and advisees. Sends absence warnings after a yes.', 'My classes, My advisees, Assistant', 'Built', C['green']),
     ]
     x = 96
     for t, b, p, st, col in cols:
@@ -107,7 +107,7 @@ def make():
         yy2 = s.text(x + 24, y + 176 if len(t) < 16 else y + 214, 360, b, size=24, color=C['text'], lh=1.3)
         s.text(x + 24, yy2 + 22, 360, p, size=22, color=C['muted'], lh=1.3)
         x += 440
-    kit.note_bar(s, y + 600, 'Main persona: Wai Yan Lynn, student 67111411, ICT, third year. Every screenshot in this deck uses this student.', size=26)
+    kit.note_bar(s, y + 600, 'Main persona: Wai Yan Lynn, student 67111411, ICT, third year. Every student screenshot uses this student. The administrator view is planned for Project II.', size=26)
 
     # ------------------------------------------------------------------ 4 goals
     s, y = new(d, 'The research gave the interface three jobs', 'Design goals', 'Users', N(
@@ -141,7 +141,7 @@ def make():
 
     # answer vs action levels
     s, y = new(d, 'Three levels of help, and we built all three', 'Capabilities', 'Agent', N(
-        'Level one answers a rule question with a source. Level two reads the student own records. Level three changes something, and only after a yes. The word here is agent, because it picks a tool and runs it, it does not only talk.', prove='tools.py: 16 tool specs. 10 read, 6 write.', mins=2))
+        'Level one answers a rule question with a source. Level two reads the student own records. Level three changes something, and only after a yes. The word here is agent, because it picks a tool and runs it, it does not only talk.', prove='tools.py: 22 tool specs. 15 read, 7 write.', mins=2))
     cols = [('1  Answer', 'Reads the Student Handbook and quotes the section.', ['"How many books can I borrow?"', 'Reply: 5 books for 14 days, section 8.1, with a link'], C['teal_tint'], C['teal_200']),
             ('2  Look up', 'Reads your own records. Read only.', ['Balance, timetable, grades, loans, requests, bookings, library catalogue', 'Subject is always you'], C['bg'], C['border']),
             ('3  Act', 'Changes data after a typed yes, and logs it.', ['Book or cancel a room', 'Request a document', 'Renew a library loan', 'Staff: record a payment, send fee reminders'], C['amber_tint'], C['amber_200'])]
@@ -154,10 +154,10 @@ def make():
         x += 588
 
     # tools by agent
-    s, y = new(d, 'One supervisor, four specialist agents, sixteen tools', 'Architecture', 'Agent', N(
-        'The supervisor reads the message and the role and chooses one of four agents. Each agent owns a few tools. Read tools run at once. Write tools only propose a change. The role decides which tools exist for that person: a student never sees the staff tools.', prove='tools.py ToolSpec list: Knowledge 1, Records 8, Booking 3, Request 4. Student 13 tools, staff 4 tools (search_handbook is shared).', mins=2.5))
+    s, y = new(d, 'One supervisor, four specialist agents, 22 tools', 'Architecture', 'Agent', N(
+        'The supervisor reads the message and the role and chooses one of four agents. Each agent owns a few tools. Read tools run at once. Write tools only propose a change. The role decides which tools exist for that person: a student never sees the staff tools, and a Library staff member never sees the fee tools.', prove='tools.py ToolSpec list: Knowledge 1, Records 13, Booking 3, Request 5. Student 13 tools, staff 6 tools split over four units, instructor 5 tools. search_handbook is shared.', mins=2.5))
     kit.box(s, 96, y + 10, 330, 110, 'Supervisor', 'reads role, chooses agent', fill=C['teal'], stroke=C['teal'], tcolor=C['white'], scolor='#CCFBF1', tsize=30, ssize=22)
-    ag = [('Knowledge', 'search_handbook', 'read'), ('Records', 'balance, timetable, grades, loans, requests, bookings, catalogue, unpaid list', 'read'), ('Booking', 'find rooms, book, cancel', 'write'), ('Request', 'document request, renew loan, record payment, send reminders', 'write')]
+    ag = [('Knowledge', 'search_handbook', 'read'), ('Records', 'balance, timetable, grades, loans, requests, bookings, catalogue, unpaid list, due loans, open requests, my classes, attendance, advisees', 'read'), ('Booking', 'find rooms, book, cancel', 'write'), ('Request', 'document request, renew loan, record payment, send reminders, absence warning', 'write')]
     ay = y + 10
     for n, tl, kind in ag:
         s.line(426, y + 65, 520, ay + 50, color=C['teal'], w=3, arrow=True)
@@ -166,8 +166,38 @@ def make():
         s.text(544, ay + 54, 240, 'read only' if kind == 'read' else 'proposes writes', size=22, color=C['muted'])
         s.text(800, ay + 28, 1000, tl, size=24, color=C['text'], lh=1.3)
         ay += 118
-    rows = [['', 'Tools', 'Can change data?'], ['Student', '13', '4 writes: book, cancel, request, renew'], ['Staff', '4', '2 writes: record payment, send reminders'], ['Instructor, administrator', 'planned', 'Project II']]
+    rows = [['', 'Tools', 'Can change data?'], ['Student', '13', '4 writes: book, cancel, request, renew'], ['Staff, by unit', '6 over 4 units', '2 writes: record payment, send reminders (Finance, Student Services)'], ['Instructor', '5', '1 write: absence warning'], ['Administrator', 'planned', 'Project II']]
     s.table(96, y + 500, [440, 220, 1068], rows, size=24, hsize=22, pad=12, minrow=54)
+
+    # staff units
+    s, y = new(d, 'Each staff unit sees and does only its own work', 'Roles', 'Agent', N(
+        'A library staff member must not see finance. So the account has a unit, and the unit decides the rights. The server refuses a page the unit does not own, the menu hides it, the assistant does not even get the tool, and the audit log is cut to the unit. Student Services is the front desk and keeps everything the prototype always gave to staff.', prove='rights.py: Student Services chats, requests, payments, audit. Registrar requests. Finance payments. Library library. routes_staff.py need(). 12 backend tests in test_units.py and 2 browser tests.', mins=2.5))
+    rows = [['Unit', 'Can do', 'Menu', 'Cannot'],
+            ['Student Services', 'Chats, document requests, payments, reminders, the whole audit log', 'Queue, Conversations, Unpaid fees, Audit log', 'Library loans'],
+            ['Registrar', 'Document requests: review and mark ready', 'Queue (requests only), Audit log of requests', 'Chats, fees, loans'],
+            ['Finance', 'Unpaid fees, record a payment, fee reminders', 'Unpaid fees, Audit log of payments', 'Chats, requests, loans'],
+            ['Library', 'See loans that are due or overdue', 'Library loans, Audit log of loans', 'Chats, requests, fees']]
+    yy = s.table(96, y + 6, [250, 640, 520, 318], rows, size=24, hsize=22, pad=14, minrow=84)
+    s.bullets(96, yy + 30, 1728, [('Enforced on the server.', 'A hidden menu is not security. Another unit opening the address gets a 403 with a plain reason.'),
+                                  ('Same rights for the assistant.', 'A Library staff member who asks about unpaid fees hears "That is not part of the work of Library. Ask Finance or Student Services." and the blocked call is logged.')], size=26, gap=14)
+
+    s, y = new(d, 'The same console, a different menu for each unit', 'Roles', 'Agent', N(
+        'Two real screens. Left, the Library account: loans due or overdue, with a late book in red. Right, the Finance account: unpaid fees and the total. Neither one shows chats or requests.', show='Left then right.', prove='Screenshots of the running app, sample data of 15 December 2026.', mins=1.5))
+    s.device('fe/unit-library.png', 96, y + 6, 840, 'Library: loans, one overdue')
+    s.device('fe/unit-finance.png', 984, y + 6, 840, 'Finance: unpaid fees, 50,000 THB open')
+    kit.note_bar(s, y + 560, 'Each menu lists only the pages of the unit. Each account has an assistant that only offers the tools of the unit.', size=26)
+
+    # instructor
+    shot_slide(d, 'Agent', 'The instructor sees a class by attendance, against the 80 percent rule', 'Instructor', 'fe/in-class.png',
+               [('The rule is on the page', 'Student Handbook 2.1: below 80 percent attendance, no final exam. Each student gets a status.'), ('Most at risk first', 'Below 80 percent, then at the limit, then on track. Missed dates are listed.'),
+                ('Warn after a confirm', 'One button sends each student a message with their own numbers. A dialog asks first, and a student never gets the same warning twice in a day.'), ('Own classes only', 'Another instructor\'s class gives 404.')],
+               'Dr. Adams, ICT440 Project Studio', N('The instructor account is a new role. Dr. Adams teaches ICT440 on Tuesday. The class page turns the handbook rule into a status per student, and one confirmed button warns the students at risk.', prove='teaching.py, routes_instructor.py, 10 backend tests in test_instructor.py and one browser test.', mins=2))
+
+    s, y = new(d, 'A warning goes from the instructor to the student, with a reason', 'Instructor', 'Agent', N(
+        'Left, the advisees page: grades, fees and attendance flags in one table. Right, what the student sees on the Studies page: the attendance card with the same numbers. The warning also arrives as a notification that opens this page. The instructor can do all of this in chat too: who is below 80 percent, then send a warning after a yes.', show='Left then right.', prove='routes_instructor.py advisees, routes_student.py studies attendance, tools.py class_attendance and propose_send_absence_warnings.', mins=2))
+    s.device('fe/in-advisees.png', 96, y + 6, 840, 'Instructor: advisees with fees and flags')
+    s.device('fe/in-student.png', 984, y + 6, 840, 'Student: the attendance card on Studies')
+    kit.note_bar(s, y + 610, 'Instructor tools in chat: classes, who is below 80 percent, advisees, and an absence warning that waits for a yes. Five tools, one of them writes.', size=26)
 
     # how an action happens
     s, y = new(d, 'How one action happens: the model proposes, the code decides', 'Flow', 'Agent', N(
@@ -228,7 +258,7 @@ def make():
     s.rect(984, y + 6, 840, 380, fill=C['teal_tint'], stroke=C['teal_200'], r=18)
     s.text(1012, y + 28, 780, 'Live brain', size=32, weight=700, color=C['teal_dark'])
     s.bullets(1012, y + 84, 780, ['LangGraph supervisor, one model call per message', 'Free hosted model, 40 calls a day', 'Understands free wording', 'Validator checks tool arguments first'], size=28, gap=16)
-    kit.note_bar(s, y + 420, 'Same below both: the 16 tools, the role filter, the strict yes, one transaction, the audit record.', size=28)
+    kit.note_bar(s, y + 420, 'Same below both: the 22 tools, the role filter, the strict yes, one transaction, the audit record.', size=28)
     s.text(96, y + 560, 1728, 'Measured on 13 December: scripted routing 79 percent against a target of 90, live 80 percent on a sample of 30. The targets are not met yet, and the labels still need a second rater.', size=24, color=C['muted'], lh=1.3)
 
     # channels
@@ -661,11 +691,11 @@ def make():
 
     # ------------------------------------------------------------------ tests
     s, y = new(d, 'Four layers of tests, all green', 'Evidence', 'Quality', N(
-        'Each layer catches a different kind of mistake. Backend tests cover rules. Component tests cover the shared parts. Browser tests walk real journeys on a phone and a laptop. The scanner covers accessibility.', prove='pytest 117 passed, vitest 5, Playwright 28, axe 26 pages, tsc clean, oxlint 0 errors, run 14 December 2026.', mins=1.5))
-    kit.big_number(s, 96, y + 6, 400, '117', 'backend tests (pytest)', nsize=110)
+        'Each layer catches a different kind of mistake. Backend tests cover rules. Component tests cover the shared parts. Browser tests walk real journeys on a phone and a laptop. The scanner covers accessibility.', prove='pytest 141 passed, vitest 5, Playwright 31, axe 33 pages, tsc clean, oxlint 0 errors, run 14 December 2026.', mins=1.5))
+    kit.big_number(s, 96, y + 6, 400, '141', 'backend tests (pytest)', nsize=110)
     kit.big_number(s, 520, y + 6, 400, '5', 'component tests (Vitest)', nsize=110)
-    kit.big_number(s, 944, y + 6, 400, '28', 'browser journeys (Playwright)', nsize=110)
-    kit.big_number(s, 1368, y + 6, 456, '26', 'pages scanned twice by axe', nsize=110)
+    kit.big_number(s, 944, y + 6, 400, '31', 'browser journeys (Playwright)', nsize=110)
+    kit.big_number(s, 1368, y + 6, 456, '33', 'pages scanned twice by axe', nsize=110)
     s.bullets(96, y + 330, 1728, [
         ('Browser tests.', 'Book a room and cancel it, renew a book, hand a chat to staff, record a payment, filter the library, search the handbook, download a calendar file.'),
         ('Own data.', 'The tests start their own server and an empty database. They never touch the demo data.'),
@@ -705,7 +735,7 @@ def make():
         'We list these ourselves so nobody has to find them. The biggest is that no outsider has tested the interface yet.', mins=1.5))
     s.bullets(96, y + 10, 1728, [
         ('No usability results yet.', 'The plan is ready, the tests are next. The laws on the earlier slides are design input, not proof that users succeed.'),
-        ('Instructor and administrator views, Keycloak, Thai language.', 'Planned for Project II.'),
+        ('Administrator view, Keycloak, Thai language.', 'Planned for Project II.'),
         ('A scanner is not a screen reader.', 'Axe found 0 violations, but we have not yet watched a screen reader user work through a journey.'),
         ('Some secondary text is 12 px.', 'Notes and table headers use the 12 px style. It passes contrast but is small for some readers.'),
         ('No full Lighthouse run.', 'Our speed numbers are bundle sizes and a server timing, not field data.'),
@@ -721,13 +751,13 @@ def make():
             ['3', 'Screen reader pass (VoiceOver) on three journeys', 'No blocked task'],
             ['4', 'Lighthouse run on home, dashboard and assistant', 'Performance 90 or more on a mid phone'],
             ['5', 'Layout skeleton for the page loading fallback', 'No jump when a page chunk arrives'],
-            ['6', 'Thai language and the instructor and administrator views', 'Project II plan']]
+            ['6', 'Thai language and the administrator view', 'Project II plan']]
     s.table(96, y + 6, [120, 920, 688], rows, size=28, hsize=22, pad=16, minrow=92, first_bold=False)
 
     # ------------------------------------------------------------------ summary
     s, y = new(d, 'Summary: the interface follows the theory and we can show where', 'Summary', 'Quality', N(
-        'Three takeaways. One, the main feature is an agent that acts: 16 tools, a strict yes, one transaction and an audit record. Two, every theory has a place in the product and a number or a screen as proof. Three, we audited ourselves and fixed what did not match.', mins=1.5))
-    kit.big_number(s, 96, y + 6, 550, '16', 'agent tools, 6 can write, each behind a yes', nsize=110)
+        'Three takeaways. One, the main feature is an agent that acts: 22 tools, a strict yes, one transaction and an audit record. Two, every theory has a place in the product and a number or a screen as proof. Three, we audited ourselves and fixed what did not match.', mins=1.5))
+    kit.big_number(s, 96, y + 6, 550, '22', 'agent tools, 7 can write, each behind a yes', nsize=110)
     kit.big_number(s, 686, y + 6, 550, '8', 'laws applied and shown', nsize=110)
     kit.big_number(s, 1276, y + 6, 548, '0', 'accessibility violations found', nsize=110)
     s.bullets(96, y + 330, 1728, [

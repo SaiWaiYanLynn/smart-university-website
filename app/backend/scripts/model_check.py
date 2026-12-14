@@ -20,7 +20,7 @@ from thales.config import settings  # noqa: E402
 from thales.tools import tools_for  # noqa: E402
 
 STUDENT = {'role': 'student', 'name': 'Wai Yan Lynn'}
-STAFF = {'role': 'staff', 'name': 'Siriporn K.'}
+STAFF = {'role': 'staff', 'name': 'Sarah K.'}
 LISTING = [{'room_id': 'B2', 'room': 'Library Room B2', 'date': '2026-12-17', 'start': '13:00', 'people': 6}]
 
 # (name, user, history, check) where check(decision) returns True when the model did the right thing.

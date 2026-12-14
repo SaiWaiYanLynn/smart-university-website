@@ -8,9 +8,30 @@ import type { Studies as StudiesData } from '../lib/types'
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 type Tab = 'timetable' | 'grades'
 
+function Attendance({ s }: { s: StudiesData }) {
+  if (s.attendance.length === 0) return null
+  return (
+    <Card className="p-4 sm:p-6">
+      <h2 className="text-heading-20 text-foreground">Attendance</h2>
+      <p className="mt-1 text-body-14 text-muted-foreground">You must attend at least 80 percent of the classes of a course, or you cannot take the final exam (Handbook 2.1).</p>
+      <ul className="mt-4 space-y-3">
+        {s.attendance.map((a) => (
+          <li key={a.code} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="min-w-0 flex-1 text-body-14 text-foreground">{a.code} {a.title}</span>
+            <span className="text-body-14 text-muted-foreground">{a.present} of {a.held} classes, {a.percent} percent</span>
+            <StatusPill tone={a.status === 'below' ? 'destructive' : a.status === 'limit' ? 'warning' : 'success'}>{a.status_text}</StatusPill>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 function Timetable({ s }: { s: StudiesData }) {
   if (s.timetable.length === 0) return <EmptyState title="No class in your timetable">Your classes show here after registration.</EmptyState>
   return (
+    <div className="space-y-6">
+    <Attendance s={s} />
     <ul className="space-y-3">
       {DAYS.map((day, i) => (
         <li key={day}>
@@ -30,6 +51,7 @@ function Timetable({ s }: { s: StudiesData }) {
         </li>
       ))}
     </ul>
+    </div>
   )
 }
 

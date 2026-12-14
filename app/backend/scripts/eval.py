@@ -36,7 +36,7 @@ settings.demo_frozen = True
 settings.model_daily_cap = 10_000  # this script counts its own calls
 EVAL = ROOT / 'eval'
 TARGET = {'routing': 0.90, 'qa': 0.80}
-USERS = {'student': {'role': 'student', 'name': 'Wai Yan Lynn'}, 'staff': {'role': 'staff', 'name': 'Siriporn K.'}}
+USERS = {'student': {'role': 'student', 'name': 'Wai Yan Lynn'}, 'staff': {'role': 'staff', 'name': 'Sarah K.'}}
 
 
 def load(name: str) -> list[dict]:

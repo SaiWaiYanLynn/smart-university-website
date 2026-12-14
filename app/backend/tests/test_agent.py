@@ -22,7 +22,7 @@ def key():
 
 
 def decide(handler, role='student', text='hello', history=None):
-    user = {'role': role, 'name': 'Wai Yan Lynn' if role == 'student' else 'Siriporn K.'}
+    user = {'role': role, 'name': 'Wai Yan Lynn' if role == 'student' else 'Sarah K.'}
     ctx = brains.Context(user=user, history=history or [{'sender': 'user', 'body': text, 'data': None}], tools=tools_for(role))
     return asyncio.run(brains.LiveBrain(httpx.MockTransport(handler)).decide(ctx))
 

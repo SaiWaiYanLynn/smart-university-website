@@ -11,7 +11,7 @@ def test_calls_without_token_are_refused(client):
 
 
 def test_staff_cannot_use_student_pages(client):
-    h = sign_in(client, 'siriporn.k')
+    h = sign_in(client, 'sarah.k')
     assert client.get('/api/dashboard', headers=h).status_code == 403
 
 

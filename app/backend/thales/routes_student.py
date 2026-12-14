@@ -4,7 +4,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import academics, auth, documents, handbook, library, tools
+from . import academics, auth, documents, handbook, library, teaching, tools
 from .common import audit, day_label, parse, time_range, when_label
 from .config import now
 from .db import db, iso, tx
@@ -171,7 +171,8 @@ def cancel_booking(booking_id: int, user=Depends(student)):
 def studies(user=Depends(student)):
     with db() as con:
         audit(con, user, 'read.grades', f"student {user['student_no']}", 'Own timetable and grades')
-    return {'semester': academics.SEMESTER, 'today': now().weekday(), 'timetable': academics.timetable(user['id']),
+        attendance = teaching.student_attendance(con, user['id'])
+    return {'semester': academics.SEMESTER, 'today': now().weekday(), 'timetable': academics.timetable(user['id']), 'attendance': attendance,
             'next': academics.next_class(user['id'])} | academics.transcript(user['id'])
 
 

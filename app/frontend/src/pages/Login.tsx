@@ -2,19 +2,13 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Logo, ThemeButton } from '../components/AppShell'
-import { BackLink, Banner, Button, Card, DemoLabel, TextField } from '../components/ui'
+import { BackLink, Banner, Button, Card, TextField } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { staffHome } from '../lib/rights'
 import type { User } from '../lib/types'
 
-const DEMO_ACCOUNTS = [
-  { name: 'Wai Yan Lynn', note: 'Student, 67111411', username: '67111411' },
-  { name: 'John', note: 'Student, 67111422', username: '67111422' },
-  { name: 'Siriporn K.', note: 'Student Services staff', username: 'siriporn.k' },
-]
-const DEMO_PASSWORD = 'thales'
-
-export const homeFor = (u: User) => (u.role === 'staff' ? '/staff/queue' : '/dashboard')
+export const homeFor = (u: User) => (u.role === 'student' ? '/dashboard' : staffHome(u))
 
 export default function Login() {
   const { user, signIn } = useAuth()
@@ -66,7 +60,7 @@ export default function Login() {
         <Logo subtitle="Student Services" />
         <Card className="mt-6 w-full max-w-[420px] p-6">
           <h1 className="text-heading-24 text-foreground">Log in to your portal</h1>
-          <p className="mt-1 text-body-14 text-muted-foreground">Use your university account or <a href="#quick-sign-in" className="text-primary underline underline-offset-2">skip to quick sign-in</a>.</p>
+          <p className="mt-1 text-body-14 text-muted-foreground">Use your university account.</p>
           <form onSubmit={submit} noValidate className="mt-5 space-y-5">
             {error && (
               <Banner tone="error" title="We could not log you in">
@@ -82,23 +76,6 @@ export default function Login() {
           </form>
         </Card>
         <p className="mt-4 text-body-12 text-muted-foreground">Accounts are created by the University. There is no self-registration.</p>
-
-        <Card className="mt-8 w-full max-w-[420px] p-6">
-          <h2 id="quick-sign-in" className="scroll-mt-6 text-label-16 text-foreground">Quick sign-in</h2>
-          <p className="mt-1 text-body-14 text-muted-foreground">Choose an account to sign in.</p>
-          <div className="mt-3"><DemoLabel /></div>
-          <ul className="mt-4 space-y-2">
-            {DEMO_ACCOUNTS.map((a) => (
-              <li key={a.username}>
-                <button type="button" disabled={busy} onClick={() => void attempt(a.username, DEMO_PASSWORD)}
-                  className="flex w-full items-center justify-between rounded-md border border-border-strong px-3 py-2 text-left hover:bg-surface-muted disabled:opacity-50">
-                  <span className="text-label-14 text-foreground">{a.name}</span>
-                  <span className="text-body-12 text-muted-foreground">{a.note}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Card>
       </main>
     </div>
   )

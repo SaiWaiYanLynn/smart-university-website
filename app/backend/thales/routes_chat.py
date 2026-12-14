@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import auth, engine
+from . import auth, engine, rights
 from .config import now, settings
 from .db import db, iso
 
@@ -104,6 +104,6 @@ def get_file(file_id: int, user=Depends(auth.current_user)):
         # Staff see a photo only while its chat is with Student Services.
         handed = con.execute("""SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id
                                 WHERE m.file_id = ? AND c.owner != 'assistant'""", (file_id,)).fetchone()
-    if f is None or (f['owner_id'] != user['id'] and not (user['role'] == 'staff' and handed)):
+    if f is None or (f['owner_id'] != user['id'] and not (rights.can(user, 'chats') and handed)):
         raise HTTPException(404, 'That file does not exist.')
     return FileResponse(f['path'], media_type=f['mime'])

@@ -206,10 +206,6 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   )
 }
 
-export function DemoLabel() {
-  return <span className="rounded-full border border-border-strong px-2 py-0.5 text-label-12 text-muted-foreground">Demonstration with sample data</span>
-}
-
 /* ---------- Tables ---------- */
 export function TableWrap({ children }: { children: ReactNode }) {
   return <div className="card-enter overflow-x-auto rounded-lg border border-border bg-surface shadow-sm"><table className="w-full border-collapse text-left">{children}</table></div>

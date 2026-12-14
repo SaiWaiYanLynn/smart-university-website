@@ -53,7 +53,7 @@ BOOKS = [
     (40, 'Refactoring', 'Martin Fowler', 'software engineering', 2, 0),
 ]
 # (user, book, days from the demo date until the due date, renewals used)
-LOANS = [('u_wyl', 1, 3, 0), ('u_wyl', 2, 14, 0), ('u_john', 3, 6, 2), ('u_min', 11, 8, 1), ('u_kan', 9, 10, 0)]
+LOANS = [('u_wyl', 1, 3, 0), ('u_wyl', 2, 14, 0), ('u_john', 3, 6, 2), ('u_min', 11, 8, 1), ('u_kan', 9, 10, 0), ('u_aye', 6, -3, 0)]  # the last one is overdue, so that the Library staff have one to see
 
 
 def refusal(loan) -> str | None:
@@ -106,3 +106,17 @@ def renew(con, user, loan_id: int) -> tuple[bool, str]:
     audit(con, user, 'loan.renew', f'loan {loan_id}', f"{r['title']}, new due date {due.strftime('%Y-%m-%d')}")
     notify(con, user['id'], 'Loan renewed', f"{r['title']} is now due on {day_label(due)}.", '/library')
     return True, f"{r['title']} is now due on {day_label(due)} {due.year}."
+
+
+def staff_loans(con, soon: int = 7) -> list[dict]:
+    """Every loan with its state for the Library staff: overdue, due soon, or on loan. The oldest due date comes first."""
+    today = now().date()
+    rows = con.execute('SELECT l.id, l.due_date, l.renewals, b.title, u.name, u.student_no FROM loans l JOIN books b ON b.id = l.book_id '
+                       'JOIN users u ON u.id = l.user_id ORDER BY l.due_date, u.name').fetchall()
+    out = []
+    for r in rows:
+        due = parse(r['due_date'] + 'T00:00:00')
+        left = (due.date() - today).days
+        out.append({'id': r['id'], 'title': r['title'], 'student': r['name'], 'student_no': r['student_no'], 'due': f'{day_label(due)} {due.year}', 'due_short': day_label(due),
+                    'days_left': left, 'state': 'overdue' if left < 0 else 'due soon' if left <= soon else 'on loan', 'renewals': r['renewals']})
+    return out

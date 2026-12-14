@@ -2,13 +2,27 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import auth, channels, documents, engine, tools
+from . import auth, channels, documents, engine, library, rights, tools
 from .common import audit, day_label, parse
 from .config import now
 from .db import db, iso, tx
 
 router = APIRouter(prefix='/api/staff', tags=['staff'])
 staff = auth.require_role('staff')
+
+
+def need(*needed: str):
+    """A staff route that only the units with these rights may use. The unit of the account decides, never the message or the address."""
+    def dep(user=Depends(staff)):
+        have = rights.rights_of(user)
+        for r in needed:
+            if r not in have:
+                raise HTTPException(403, f"This is not part of the work of {user['unit']}. Ask {rights.OWNER[r]}.")
+        return user
+    return dep
+
+
+chats, requests_, payments, loans = need('chats'), need('requests'), need('payments'), need('library')
 
 REASONS = {'payment_slip': 'Payment slip sent for checking'}
 
@@ -32,7 +46,7 @@ def row_json(con, c) -> dict:
 
 
 @router.get('/conversations')
-def conversations(user=Depends(staff)):
+def conversations(user=Depends(chats)):
     with db() as con:
         rows = con.execute("SELECT * FROM conversations WHERE kind = 'student_chat' AND owner != 'assistant' ORDER BY handed_at DESC").fetchall()
         return {'items': [row_json(con, c) for c in rows]}
@@ -55,7 +69,7 @@ def load(con, conv_id: int):
 
 
 @router.get('/conversations/{conv_id}')
-def conversation(conv_id: int, user=Depends(staff), after: int = 0):
+def conversation(conv_id: int, user=Depends(chats), after: int = 0):
     with db() as con:
         c = load(con, conv_id)
         if c['owner'] == 'assistant':  # a chat that nobody passed to Student Services stays private
@@ -68,7 +82,7 @@ def conversation(conv_id: int, user=Depends(staff), after: int = 0):
 
 
 @router.post('/conversations/{conv_id}/take')
-def take(conv_id: int, user=Depends(staff)):
+def take(conv_id: int, user=Depends(chats)):
     with db() as con:
         with tx(con):
             c = load(con, conv_id)
@@ -86,7 +100,7 @@ class ReplyIn(BaseModel):
 
 
 @router.post('/conversations/{conv_id}/reply')
-def reply(conv_id: int, body: ReplyIn, user=Depends(staff)):
+def reply(conv_id: int, body: ReplyIn, user=Depends(chats)):
     with db() as con:
         c = load(con, conv_id)
         if c['owner'] != 'staff' or c['staff_id'] != user['id']:
@@ -97,7 +111,7 @@ def reply(conv_id: int, body: ReplyIn, user=Depends(staff)):
 
 
 @router.post('/conversations/{conv_id}/release')
-def release(conv_id: int, user=Depends(staff)):
+def release(conv_id: int, user=Depends(chats)):
     with db() as con:
         with tx(con):
             c = load(con, conv_id)
@@ -114,7 +128,7 @@ class PaymentIn(BaseModel):
 
 
 @router.post('/conversations/{conv_id}/payment')
-def record_payment(conv_id: int, body: PaymentIn, user=Depends(staff)):
+def record_payment(conv_id: int, body: PaymentIn, user=Depends(need('chats', 'payments'))):
     """The button beside the slip. It writes the same record as the assistant does after a yes."""
     with db() as con:
         c = load(con, conv_id)
@@ -130,15 +144,35 @@ def record_payment(conv_id: int, body: PaymentIn, user=Depends(staff)):
 
 @router.get('/queue')
 def queue(user=Depends(staff)):
+    """The chats and the requests of the rights of the unit. A unit with neither gets an empty list."""
+    have = rights.rights_of(user)
     with db() as con:
-        chats = con.execute("SELECT * FROM conversations WHERE kind = 'student_chat' AND owner != 'assistant' ORDER BY handed_at").fetchall()
-        reqs = con.execute("SELECT r.*, u.name FROM requests r JOIN users u ON u.id = r.user_id WHERE r.status != 'collected' ORDER BY r.submitted_at").fetchall()
+        chats_ = con.execute("SELECT * FROM conversations WHERE kind = 'student_chat' AND owner != 'assistant' ORDER BY handed_at").fetchall() if 'chats' in have else []
+        reqs = con.execute("SELECT r.*, u.name FROM requests r JOIN users u ON u.id = r.user_id WHERE r.status != 'collected' ORDER BY r.submitted_at").fetchall() if 'requests' in have else []
         items = [{'kind': 'chat', 'id': c['id'], 'title': f"{REASONS.get(c['reason'] or '', 'Chat')}: {con.execute('SELECT name FROM users WHERE id = ?', (c['user_id'],)).fetchone()['name']}",
-                  'state': 'Waiting for staff' if c['owner'] == 'waiting' else 'Staff handling', 'ago': ago(c['handed_at'] or c['created_at']), 'at': c['handed_at'] or c['created_at']} for c in chats]
+                  'state': 'Waiting for staff' if c['owner'] == 'waiting' else 'Staff handling', 'ago': ago(c['handed_at'] or c['created_at']), 'at': c['handed_at'] or c['created_at']} for c in chats_]
         items += [{'kind': 'request', 'id': r['id'], 'title': f"{r['id']}, {r['type']}: {r['name']}", 'state': documents.STATUS_LABEL[r['status']],
                    'ago': ago(r['submitted_at']), 'at': r['submitted_at']} for r in reqs]
         items.sort(key=lambda i: i['at'])
-        return {'items': items, 'waiting_chats': sum(1 for c in chats if c['owner'] == 'waiting')}
+        return {'items': items, 'waiting_chats': sum(1 for c in chats_ if c['owner'] == 'waiting')}
+
+
+@router.get('/fees')
+def unpaid_fees(user=Depends(payments)):
+    """The students with an open charge, for Finance and Student Services."""
+    with db() as con:
+        rows = tools.unpaid(con)
+    today = now().date()
+    return {'items': [{'name': r['name'], 'student_no': r['student_no'], 'amount': r['amount'], 'description': r['description'],
+                       'due': day_label(parse(r['due_date'] + 'T00:00:00')), 'days_left': (parse(r['due_date'] + 'T00:00:00').date() - today).days} for r in rows],
+            'total': sum(r['amount'] for r in rows)}
+
+
+@router.get('/loans')
+def library_loans(user=Depends(loans)):
+    """The library loans with their state, for the Library."""
+    with db() as con:
+        return {'items': library.staff_loans(con)}
 
 
 def load_request(con, request_id: str):
@@ -153,7 +187,7 @@ def staff_request_json(con, r) -> dict:
 
 
 @router.get('/requests/{request_id}')
-def request_detail(request_id: str, user=Depends(staff)):
+def request_detail(request_id: str, user=Depends(requests_)):
     with db() as con:
         return staff_request_json(con, load_request(con, request_id))
 
@@ -163,7 +197,7 @@ class AdvanceIn(BaseModel):
 
 
 @router.post('/requests/{request_id}/advance')
-def advance_request(request_id: str, body: AdvanceIn, user=Depends(staff)):
+def advance_request(request_id: str, body: AdvanceIn, user=Depends(requests_)):
     with db() as con:
         with tx(con):
             r = load_request(con, request_id)
@@ -175,6 +209,15 @@ def advance_request(request_id: str, body: AdvanceIn, user=Depends(staff)):
 
 @router.get('/audit')
 def audit_log(user=Depends(staff), limit: int = 100):
+    """Student Services reads every record. Another unit reads the records of its own rights."""
+    prefixes = rights.audit_prefixes(user)
+    where, args = '', []
+    if prefixes is not None:
+        if not prefixes:
+            return {'items': [], 'scope': 'Your unit has no audit records.'}
+        where = 'WHERE ' + ' OR '.join('action LIKE ?' for _ in prefixes)
+        args = [p + '%' for p in prefixes]
     with db() as con:
-        rows = con.execute('SELECT * FROM audit ORDER BY id DESC LIMIT ?', (min(limit, 300),)).fetchall()
-    return {'items': [{'id': r['id'], 'at': r['at'], 'time': parse(r['at']).strftime('%d %b, %H:%M'), 'actor': r['actor_name'], 'action': r['action'], 'target': r['target'], 'detail': r['detail']} for r in rows]}
+        rows = con.execute(f'SELECT * FROM audit {where} ORDER BY id DESC LIMIT ?', (*args, min(limit, 300))).fetchall()
+    return {'scope': 'All records' if prefixes is None else f"Records of the work of {user['unit']}",
+            'items': [{'id': r['id'], 'at': r['at'], 'time': parse(r['at']).strftime('%d %b, %H:%M'), 'actor': r['actor_name'], 'action': r['action'], 'target': r['target'], 'detail': r['detail']} for r in rows]}

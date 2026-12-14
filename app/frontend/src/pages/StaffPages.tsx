@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AssistantLink } from '../components/AssistantPopup'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, buttonClass, Card, DemoLabel, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatCard, StatusPill } from '../components/ui'
+import { Banner, Button, buttonClass, Card, Dialog, EmptyState, ErrorState, FilterChips, LoadingBlock, PageHeader, ResponsiveTable, StatCard, StatusPill } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { withThinkingTime } from '../lib/assistant'
 import { useAuth } from '../lib/auth'
+import { can } from '../lib/rights'
 import { thb } from '../lib/format'
 import type { AuditItem, QueueItem, StaffConversation, StaffConversationRow, Thread } from '../lib/types'
 
@@ -16,7 +17,10 @@ type QueueTab = 'all' | 'chat' | 'request'
 
 export function Queue() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [tab, setTab] = useState<QueueTab>('all')
+  const hasChats = can(user, 'chats')
+  const hasRequests = can(user, 'requests')
   const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: QueueItem[] }>('/staff/queue'), refetchInterval: 5000 })
   const all = q.data?.items ?? []
   const items = all.filter((i) => tab === 'all' || i.kind === tab)
@@ -25,21 +29,23 @@ export function Queue() {
   const ready = all.filter((i) => i.state === 'Ready').length
   return (
     <div>
-      <PageHeader title="Queue" subtitle="Chats and requests that wait for a person." action={<AssistantLink to="/staff/assistant" className={buttonClass('accent')}>Ask the assistant</AssistantLink>} />
+      <PageHeader title="Queue" subtitle={hasChats && hasRequests ? 'Chats and requests that wait for a person.' : hasRequests ? 'Document requests that wait for the Registrar.' : 'Chats that wait for a person.'} action={<AssistantLink to="/staff/assistant" className={buttonClass('accent')}>Ask the assistant</AssistantLink>} />
       {q.data && (
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-          <StatCard tone={chatsWaiting > 0 ? 'primary' : 'plain'} label="Chats waiting" value={String(chatsWaiting)} note={chatsWaiting > 0 ? 'A student needs a person' : 'No chat waits'} />
-          <StatCard label="Requests to review" value={String(toReview)} note="Submitted or under review" />
-          <StatCard label="Ready to collect" value={String(ready)} note="Waiting for the student" />
-          <StatCard label="In the queue" value={String(all.length)} note="Chats and requests" />
+          {hasChats && <StatCard tone={chatsWaiting > 0 ? 'primary' : 'plain'} label="Chats waiting" value={String(chatsWaiting)} note={chatsWaiting > 0 ? 'A student needs a person' : 'No chat waits'} />}
+          {hasRequests && <StatCard label="Requests to review" value={String(toReview)} note="Submitted or under review" />}
+          {hasRequests && <StatCard label="Ready to collect" value={String(ready)} note="Waiting for the student" />}
+          <StatCard label="In the queue" value={String(all.length)} note={hasChats && hasRequests ? 'Chats and requests' : hasRequests ? 'Requests' : 'Chats'} />
         </div>
       )}
-      <div className="mt-6">
-        <FilterChips<QueueTab> label="Filter the queue" value={tab} onChange={setTab} items={[
-          { key: 'all', label: 'All', count: q.data ? all.length : undefined },
-          { key: 'chat', label: 'Chats', count: q.data ? all.filter((i) => i.kind === 'chat').length : undefined },
-          { key: 'request', label: 'Requests', count: q.data ? all.filter((i) => i.kind === 'request').length : undefined }]} />
-      </div>
+      {hasChats && hasRequests && (
+        <div className="mt-6">
+          <FilterChips<QueueTab> label="Filter the queue" value={tab} onChange={setTab} items={[
+            { key: 'all', label: 'All', count: q.data ? all.length : undefined },
+            { key: 'chat', label: 'Chats', count: q.data ? all.filter((i) => i.kind === 'chat').length : undefined },
+            { key: 'request', label: 'Requests', count: q.data ? all.filter((i) => i.kind === 'request').length : undefined }]} />
+        </div>
+      )}
       <div className="mt-4">
         {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <LoadingBlock rows={3} label="Loading the queue" /> : items.length === 0 ? (
           <EmptyState title="Nothing waits for you">New chats and requests show here.</EmptyState>
@@ -172,7 +178,12 @@ export function ConversationDetail() {
 }
 
 /* ---------- Ask the assistant (console) ---------- */
-const STAFF_SUGGESTIONS = ['How many students have not paid the tuition fee yet?', "Student 67111411 paid this semester's fee. Update the database."]
+const SUGGESTIONS: Record<string, string[]> = {
+  payments: ['How many students have not paid the tuition fee yet?', "Student 67111411 paid this semester's fee. Update the database."],
+  requests: ['Which document requests are waiting for a review?'],
+  library: ['Which library books are overdue or due soon?'],
+  teaching: ['Which students are below 80 percent attendance?', 'Send an absence warning to them.', 'What classes do I teach this week?'],
+}
 
 export function StaffAssistant({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth()
@@ -184,7 +195,7 @@ export function StaffAssistant({ compact = false }: { compact?: boolean }) {
     mutationFn: (text: string) => withThinkingTime(() => api('/assistant/messages', { method: 'POST', body: { text } })),
     onMutate: (text) => { setError(null); setDraft(text) },
     onSuccess: async () => {
-      const views = ['assistant', 'staff-queue', 'staff-audit', 'staff-conversation']
+      const views = ['assistant', 'staff-queue', 'staff-audit', 'staff-conversation', 'staff-fees', 'staff-loans', 'instructor-overview', 'instructor-class', 'instructor-advisees']
       await Promise.all(views.map((view) => qc.invalidateQueries({ queryKey: [view] })))
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'The message was not sent. Try again.'),
@@ -192,17 +203,18 @@ export function StaffAssistant({ compact = false }: { compact?: boolean }) {
   })
   const t = q.data
   const messages = [...(t?.messages ?? []), ...(draft ? [{ id: -1, sender: 'user' as const, sender_name: null, body: draft, at: '', time: '', day: t?.messages.at(-1)?.day ?? '', file: null, trace: null, mode: null, pending: false, kind: null, channel: 'web' }] : [])]
+  const suggestions = user?.role === 'instructor' ? SUGGESTIONS.teaching : ['payments', 'requests', 'library'].filter((r) => can(user, r)).flatMap((r) => SUGGESTIONS[r])
   const trace = [...(t?.messages ?? [])].reverse().find((m) => m.sender === 'assistant' && m.trace)?.trace
   const chat = (
     <section aria-label="Chat with the assistant" className={`flex min-w-0 flex-col ${compact ? 'min-h-0 flex-1' : 'card-enter min-h-[560px] rounded-lg border border-border bg-surface shadow-sm xl:h-[calc(100vh-150px)]'}`}>
       {q.isError ? <div className="p-6"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : !t ? <div className="flex-1 p-6"><p role="status" className="text-body-14 text-muted-foreground">Loading the chat</p></div> : (
         <MessageList messages={messages} typing={send.isPending} empty={
           <div className="max-w-md text-center"><p className="text-heading-20 text-foreground">What do you need?</p>
-            <p className="mt-1 text-body-14 text-muted-foreground">Ask about unpaid fees, send a reminder, or record a payment after you checked a slip. Type yes to confirm a change.</p>
-            <div className="mt-4 flex flex-col gap-2">{STAFF_SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => send.mutate(s)} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div></div>} />
+            <p className="mt-1 text-body-14 text-muted-foreground">{user?.role === 'instructor' ? 'Ask about your classes, attendance and advisees.' : `Ask about the work of ${user?.unit ?? 'your unit'}.`} Type yes to confirm a change.</p>
+            <div className="mt-4 flex flex-col gap-2">{suggestions.map((s) => <button key={s} type="button" onClick={() => send.mutate(s)} className="rounded-md border border-border-strong px-3 py-2 text-left text-body-14 text-foreground hover:bg-surface-muted">{s}</button>)}</div></div>} />
       )}
       {error && <div className="px-4 pb-2"><Banner tone="error" title="The message was not sent"><p>{error}</p></Banner></div>}
-      <Composer onSend={(text) => send.mutateAsync(text)} disabled={send.isPending || !t} placeholder={compact ? 'Your message' : 'Ask about students or fees'} />
+      <Composer onSend={(text) => send.mutateAsync(text)} disabled={send.isPending || !t} placeholder={compact ? 'Your message' : user?.role === 'instructor' ? 'Ask about your classes' : 'Ask about the work of your unit'} />
     </section>
   )
 
@@ -210,14 +222,14 @@ export function StaffAssistant({ compact = false }: { compact?: boolean }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3"><h1 className="text-heading-24 text-foreground">Ask the assistant</h1><DemoLabel /></div>
+      <div className="flex flex-wrap items-center gap-3"><h1 className="text-heading-24 text-foreground">Ask the assistant</h1></div>
       <div className="mt-4 grid gap-6 xl:grid-cols-[1fr_300px]">
         {chat}
         <aside className="space-y-4" aria-label="Details">
           <TracePanel trace={trace} />
           <Card className="p-4"><h2 className="text-label-14 text-foreground">Your rights</h2>
             <dl className="mt-3 space-y-2 text-body-12">
-              {([['Role', user?.unit ?? 'Student Services'], ['Can read', 'Unpaid fees, student records for a payment'], ['Can change', 'A payment record or a reminder, after your yes'], ['Cannot read', 'Student chats that were not passed to Student Services']] as const).map(([k, v]) => (
+              {([['Role', user?.unit ?? 'Staff'], ['Can read', (user?.rights?.can_read ?? []).join('. ')], ['Can change', (user?.rights?.can_change ?? []).join('. ')], ['Cannot use', (user?.rights?.cannot ?? []).join('. ') || 'Nothing is closed to your unit']] as const).map(([k, v]) => (
                 <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-label-12 text-foreground">{v}</dd></div>))}
             </dl></Card>
         </aside>
@@ -233,14 +245,14 @@ const kindOf = (action: string): Kind => (/^blocked\.|\.(refused|conflict|skippe
 export function AuditLog() {
   const [kind, setKind] = useState<Kind>('all')
   const [search, setSearch] = useState('')
-  const q = useQuery({ queryKey: ['staff-audit'], queryFn: () => api<{ items: AuditItem[] }>('/staff/audit'), refetchInterval: 5000 })
+  const q = useQuery({ queryKey: ['staff-audit'], queryFn: () => api<{ items: AuditItem[]; scope?: string }>('/staff/audit'), refetchInterval: 5000 })
   const all = q.data?.items ?? []
   const needle = search.trim().toLowerCase()
   const shown = all.filter((a) => (kind === 'all' || kindOf(a.action) === kind) && (!needle || `${a.actor} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(needle)))
   const count = (k: Kind) => all.filter((a) => k === 'all' || kindOf(a.action) === k).length
   return (
     <div>
-      <PageHeader title="Audit log" subtitle="Every change, every personal read and every refused call." />
+      <PageHeader title="Audit log" subtitle={q.data?.scope && q.data.scope !== 'All records' ? `${q.data.scope}. Every change and every refused call of your unit.` : 'Every change, every personal read and every refused call.'} />
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <FilterChips<Kind> label="Filter by kind" value={kind} onChange={setKind} items={[{ key: 'all', label: 'All', count: count('all') }, { key: 'change', label: 'Changes', count: count('change') }, { key: 'read', label: 'Reads', count: count('read') }, { key: 'refused', label: 'Refused', count: count('refused') }]} />
         <input type="search" aria-label="Search the audit log" placeholder="Search name, ID or action" value={search} onChange={(e) => setSearch(e.target.value)}

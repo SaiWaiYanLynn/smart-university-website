@@ -17,7 +17,7 @@ def test_every_notification_opens_the_page_that_it_is_about(client):
     pairs = {(i['title'], i['link']) for i in items}
     assert ('Request submitted', '/requests/REQ-2026-0482') in pairs and ('Loan renewed', '/library') in pairs
     assert ('Your request is under review', '/requests/REQ-2026-0481') in pairs and ('Request submitted', '/requests/REQ-2026-0481') in pairs
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     client.post('/api/staff/requests/REQ-2026-0482/advance', headers=staff, json={'expected': 'submitted'})
     assert client.get('/api/notifications', headers=h).json()['items'][0]['link'] == '/requests/REQ-2026-0482'
 

@@ -1,4 +1,13 @@
-export type Role = 'student' | 'staff'
+export type Role = 'student' | 'staff' | 'instructor'
+
+/** What the unit of a staff account may do. The server sends it with the account. */
+export interface StaffRights {
+  unit: string | null
+  rights: string[]
+  can_read: string[]
+  can_change: string[]
+  cannot: string[]
+}
 
 export interface User {
   id: string
@@ -11,6 +20,7 @@ export interface User {
   program: string | null
   year: number | null
   unit: string | null
+  rights: StaffRights | null
 }
 
 export interface Booking {
@@ -81,6 +91,7 @@ export interface Studies {
   semester: string
   today: number
   timetable: ClassItem[]
+  attendance: { code: string; title: string; present: number; held: number; percent: number; status: 'ok' | 'limit' | 'below'; status_text: string }[]
   next: (ClassItem & { when: string }) | null
   gpa: number | null
   credits: number

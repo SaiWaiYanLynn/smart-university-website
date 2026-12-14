@@ -5,6 +5,7 @@ import { StudentShell } from './components/AppShell'
 import { StaffShell } from './components/StaffShell'
 import { BackLink } from './components/ui'
 import { useAuth } from './lib/auth'
+import { can, staffHome } from './lib/rights'
 import type { Role } from './lib/types'
 import Assistant from './pages/Assistant'
 import Dashboard from './pages/Dashboard'
@@ -28,6 +29,11 @@ const NewBooking = lazy(() => import('./pages/NewBooking'))
 const Profile = lazy(() => import('./pages/Profile'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
 const Requests = lazy(() => import('./pages/Requests'))
+const InstructorHome = lazy(() => import('./pages/InstructorPages').then((m) => ({ default: m.InstructorHome })))
+const InstructorClass = lazy(() => import('./pages/InstructorPages').then((m) => ({ default: m.InstructorClass })))
+const InstructorAdvisees = lazy(() => import('./pages/InstructorPages').then((m) => ({ default: m.InstructorAdvisees })))
+const StaffFees = lazy(() => import('./pages/StaffUnits').then((m) => ({ default: m.StaffFees })))
+const StaffLoans = lazy(() => import('./pages/StaffUnits').then((m) => ({ default: m.StaffLoans })))
 const StaffRequest = lazy(() => import('./pages/StaffRequest'))
 const Studies = lazy(() => import('./pages/Studies'))
 const Notifications = lazy(() => import('./pages/Notifications'))
@@ -43,6 +49,9 @@ function PortalLayout() {
   if (user?.role === 'staff') return (
     <AssistantPopup key={user.role} fullPage="/staff/assistant" assistant={<StaffAssistant compact />}><StaffShell /></AssistantPopup>
   )
+  if (user?.role === 'instructor') return (
+    <AssistantPopup key={user.role} fullPage="/instructor/assistant" assistant={<StaffAssistant compact />}><StaffShell /></AssistantPopup>
+  )
   return <Outlet />
 }
 
@@ -51,6 +60,19 @@ function Protected({ role }: { role: Role }) {
   if (!user) return <Navigate to="/login" replace />
   if (user.role !== role) return <Navigate to={homeFor(user)} replace />
   return <Outlet />
+}
+
+/** A staff page that only the units with one of these rights may open. Another unit goes to its own first page. */
+function RequireRight({ any }: { any: string[] }) {
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
+  if (!any.some((r) => can(user, r))) return <Navigate to={staffHome(user)} replace />
+  return <Outlet />
+}
+
+function StaffIndex() {
+  const { user } = useAuth()
+  return <Navigate to={user ? staffHome(user) : '/login'} replace />
 }
 
 function DetailLayout({ to, label }: { to: string; label: string }) {
@@ -81,6 +103,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/dashboard/, 'Dashboard'], [/^\/assistant/, 'Assistant'], [/^\/studies/, 'Studies'], [/^\/library/, 'Library'], [/^\/fees/, 'Fees'],
   [/^\/requests\/.+/, 'Request'], [/^\/requests/, 'My requests'], [/^\/bookings\/new/, 'Book a study room'], [/^\/bookings\/.+/, 'Booking'], [/^\/bookings/, 'My bookings'],
   [/^\/notifications/, 'Notifications'], [/^\/profile/, 'Profile'],
+  [/^\/instructor\/classes/, 'Class'], [/^\/instructor\/advisees/, 'My advisees'], [/^\/instructor\/assistant/, 'Assistant'], [/^\/instructor\/profile/, 'Profile'], [/^\/instructor/, 'My classes'],
   [/^\/staff\/queue/, 'Queue'], [/^\/staff\/conversations/, 'Conversations'], [/^\/staff\/assistant/, 'Assistant'], [/^\/staff\/audit/, 'Audit log'], [/^\/staff\/requests/, 'Request'], [/^\/staff\/profile/, 'Profile'],
 ]
 function TitleSync() {
@@ -89,8 +112,8 @@ function TitleSync() {
   useEffect(() => { if (!hash) window.scrollTo(0, 0) }, [pathname, hash])
   useEffect(() => {
     const page = TITLES.find(([re]) => re.test(pathname))?.[1]
-    const staff = pathname.startsWith('/staff')
-    document.title = page ? `${page} | ${staff ? 'Staff console, ' : ''}Thales University` : 'Thales University'
+    const area = pathname.startsWith('/staff') ? 'Staff console, ' : pathname.startsWith('/instructor') ? 'Instructor console, ' : ''
+    document.title = page ? `${page} | ${area}Thales University` : 'Thales University'
   }, [pathname])
   return null
 }
@@ -130,18 +153,39 @@ export default function App() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
+        <Route path="/instructor" element={<Protected role="instructor" />}>
+          <Route index element={<InstructorHome />} />
+          <Route element={<DetailLayout to="/instructor" label="Back to my classes" />}>
+            <Route path="classes/:code" element={<InstructorClass />} />
+          </Route>
+          <Route path="advisees" element={<InstructorAdvisees />} />
+          <Route path="assistant" element={<StaffAssistant />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
         <Route path="/staff" element={<Protected role="staff" />}>
-          <Route index element={<Navigate to="queue" replace />} />
-          <Route path="queue" element={<Queue />} />
-          <Route path="conversations" element={<Conversations />} />
-          <Route element={<StaffConversationLayout />}>
-            <Route path="conversations/:id" element={<ConversationDetail />} />
+          <Route index element={<StaffIndex />} />
+          <Route element={<RequireRight any={['chats', 'requests']} />}>
+            <Route path="queue" element={<Queue />} />
+          </Route>
+          <Route element={<RequireRight any={['chats']} />}>
+            <Route path="conversations" element={<Conversations />} />
+            <Route element={<StaffConversationLayout />}>
+              <Route path="conversations/:id" element={<ConversationDetail />} />
+            </Route>
+          </Route>
+          <Route element={<RequireRight any={['payments']} />}>
+            <Route path="fees" element={<StaffFees />} />
+          </Route>
+          <Route element={<RequireRight any={['library']} />}>
+            <Route path="loans" element={<StaffLoans />} />
           </Route>
           <Route path="assistant" element={<StaffAssistant />} />
           <Route path="audit" element={<AuditLog />} />
           <Route path="profile" element={<Profile />} />
-          <Route element={<DetailLayout to="/staff/queue" label="Back to queue" />}>
-            <Route path="requests/:id" element={<StaffRequest />} />
+          <Route element={<RequireRight any={['requests']} />}>
+            <Route element={<DetailLayout to="/staff/queue" label="Back to queue" />}>
+              <Route path="requests/:id" element={<StaffRequest />} />
+            </Route>
           </Route>
         </Route>
       </Route>

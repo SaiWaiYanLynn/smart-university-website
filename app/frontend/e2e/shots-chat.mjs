@@ -4,7 +4,7 @@ const out = process.argv[2]
 const base = 'http://127.0.0.1:5173'
 await fetch('http://127.0.0.1:8000/api/demo/reset', { method: 'POST' })
 const browser = await chromium.launch({ channel: 'chrome' })
-const mk = async (name, w = 1440, h = 900) => { const c = await browser.newContext({ viewport: { width: w, height: h } }); const p = await c.newPage(); await p.goto(base + '/login'); await p.getByRole('button', { name: new RegExp(name) }).click(); await p.waitForURL((u) => !u.pathname.startsWith('/login')); return p }
+const mk = async (name, w = 1440, h = 900) => { const c = await browser.newContext({ viewport: { width: w, height: h } }); const p = await c.newPage(); await p.goto(base + '/login'); await p.getByLabel('Username', { exact: true }).fill({ 'Wai Yan Lynn': '67111411', Siriporn: 'sarah.k' }[name]); await p.getByLabel('Password', { exact: true }).fill('thales'); await p.getByRole('button', { name: 'Log in', exact: true }).click(); await p.waitForURL((u) => !u.pathname.startsWith('/login')); return p }
 const say = async (p, t) => { await p.getByRole('textbox', { name: 'Message' }).fill(t); await p.getByRole('button', { name: 'Send' }).click() }
 const wyl = await mk('Wai Yan Lynn'); const staff = await mk('Siriporn')
 await wyl.getByRole('link', { name: 'Ask assistant' }).click(); await wyl.getByText('How can I help?').waitFor()

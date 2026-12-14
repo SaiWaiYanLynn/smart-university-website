@@ -1,10 +1,11 @@
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, BookOpen, ClipboardList, LogOut, Menu, MessageCircle, MessagesSquare, ScrollText, UserRound, X } from 'lucide-react'
+import { Bell, BookOpen, ClipboardList, GraduationCap, Library, LogOut, Menu, MessageCircle, MessagesSquare, ScrollText, UserRound, Users, Wallet, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { can } from '../lib/rights'
 import type { QueueItem } from '../lib/types'
 import { AssistantLink } from './AssistantPopup'
 import { Logo, ThemeButton } from './AppShell'
@@ -24,7 +25,8 @@ export function StaffShell() {
       menuButton.current?.focus()
     }
   }
-  const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: QueueItem[]; waiting_chats: number }>('/staff/queue'), refetchInterval: 5000 })
+  const isInstructor = user?.role === 'instructor'
+  const q = useQuery({ queryKey: ['staff-queue'], queryFn: () => api<{ items: QueueItem[]; waiting_chats: number }>('/staff/queue'), refetchInterval: 5000, enabled: !isInstructor })
   // A chat that starts to wait for staff shows an alert, so nobody has to watch the queue.
   const [alert, setAlert] = useState<QueueItem | null>(null)
   const known = useRef<Set<string> | null>(null)
@@ -38,14 +40,25 @@ export function StaffShell() {
   const waiting = q.data?.waiting_chats ?? 0
   const total = q.data?.items.length ?? 0
   const nav = (
-    <nav aria-label="Staff console" className="flex flex-col gap-1">
+    <nav aria-label={isInstructor ? 'Instructor console' : 'Staff console'} className="flex flex-col gap-1">
       <p className="px-3 pb-1 text-overline-12 text-muted-foreground">Workspace</p>
-      <NavLink to="/staff/queue" className={itemClass} onClick={() => setOpen(false)}><ClipboardList className="size-4" aria-hidden />Queue<Badge n={total} /></NavLink>
-      <NavLink to="/staff/conversations" className={itemClass} onClick={() => setOpen(false)}><MessagesSquare className="size-4" aria-hidden />Conversations<Badge n={waiting} /></NavLink>
+      {isInstructor && <>
+        <NavLink to="/instructor" end className={itemClass} onClick={() => setOpen(false)}><GraduationCap className="size-4" aria-hidden />My classes</NavLink>
+        <NavLink to="/instructor/advisees" className={itemClass} onClick={() => setOpen(false)}><Users className="size-4" aria-hidden />My advisees</NavLink>
+        <AssistantLink to="/instructor/assistant" className={itemClass}><MessageCircle className="size-4" aria-hidden />Ask the assistant</AssistantLink>
+        <NavLink to="/instructor/profile" className={itemClass} onClick={() => setOpen(false)}><UserRound className="size-4" aria-hidden />Profile</NavLink>
+        <NavLink to="/handbook" className={itemClass} onClick={() => setOpen(false)}><BookOpen className="size-4" aria-hidden />Handbook</NavLink>
+      </>}
+      {!isInstructor && <>
+      {(can(user, 'chats') || can(user, 'requests')) && <NavLink to="/staff/queue" className={itemClass} onClick={() => setOpen(false)}><ClipboardList className="size-4" aria-hidden />Queue<Badge n={total} /></NavLink>}
+      {can(user, 'chats') && <NavLink to="/staff/conversations" className={itemClass} onClick={() => setOpen(false)}><MessagesSquare className="size-4" aria-hidden />Conversations<Badge n={waiting} /></NavLink>}
+      {can(user, 'payments') && <NavLink to="/staff/fees" className={itemClass} onClick={() => setOpen(false)}><Wallet className="size-4" aria-hidden />Unpaid fees</NavLink>}
+      {can(user, 'library') && <NavLink to="/staff/loans" className={itemClass} onClick={() => setOpen(false)}><Library className="size-4" aria-hidden />Library loans</NavLink>}
       <AssistantLink to="/staff/assistant" className={itemClass}><MessageCircle className="size-4" aria-hidden />Ask the assistant</AssistantLink>
       <NavLink to="/staff/audit" className={itemClass} onClick={() => setOpen(false)}><ScrollText className="size-4" aria-hidden />Audit log</NavLink>
       <NavLink to="/staff/profile" className={itemClass} onClick={() => setOpen(false)}><UserRound className="size-4" aria-hidden />Profile</NavLink>
       <NavLink to="/handbook" className={itemClass} onClick={() => setOpen(false)}><BookOpen className="size-4" aria-hidden />Handbook</NavLink>
+      </>}
     </nav>
   )
   const account = (
@@ -61,11 +74,11 @@ export function StaffShell() {
     <div className="min-h-screen bg-background md:grid md:grid-cols-[240px_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
       <a href="#main" className="sr-only z-50 rounded-md bg-surface px-4 py-2 text-label-14 text-foreground shadow-md focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to the main content</a>
       <aside className="hidden border-r border-border bg-surface md:sticky md:top-0 md:row-span-2 md:col-start-1 md:row-start-1 md:flex md:h-screen md:flex-col md:justify-between md:p-4">
-        <div className="space-y-6"><Logo subtitle="Staff console" />{nav}</div>
+        <div className="space-y-6"><Logo subtitle={isInstructor ? 'Instructor console' : 'Staff console'} />{nav}</div>
         {account}
       </aside>
       <header onKeyDown={closeMenuOnEscape} className="flex h-16 items-center justify-between gap-2 border-b border-border bg-surface px-4 md:col-start-2 md:row-start-1 md:justify-end md:px-8">
-        <div className="md:hidden"><Logo subtitle="Staff console" /></div>
+        <div className="md:hidden"><Logo subtitle={isInstructor ? 'Instructor console' : 'Staff console'} /></div>
         <div className="flex items-center gap-1">
           <button ref={menuButton} type="button" aria-controls="staff-mobile-menu" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center rounded-md hover:bg-surface-muted md:hidden">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
           <ThemeButton />

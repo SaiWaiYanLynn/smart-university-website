@@ -10,10 +10,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Callable
 
-from . import academics, documents, handbook, library
+from . import academics, documents, handbook, library, teaching
 from .common import audit, day_label, long_day, notify, parse
 from .config import now
 from .db import iso, tx
+from .rights import can
 
 NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
@@ -37,6 +38,7 @@ class ToolSpec:
     parameters: dict
     run: Callable
     apply: Callable | None = None
+    right: str = ''  # for a staff tool: the right of the unit that may use it (see rights.py)
 
 
 def step(agent: str, text: str) -> dict:
@@ -297,6 +299,125 @@ def run_list_unpaid(con, user, args):
     return Outcome(f"{len(rows)} student{'s' if len(rows) != 1 else ''} {'have' if len(rows) != 1 else 'has'} not paid the {sem} tuition. The due date is {long_day(due)} {due.year}.\n{lines}", steps)
 
 
+def run_list_due_loans(con, user, args):
+    spec = TOOLS['list_due_loans']
+    rows = [r for r in library.staff_loans(con) if r['state'] != 'on loan']
+    steps = [supervisor(spec), step('Records', 'Read the library loans, read only'), step('Audit', 'Logged the read with your staff ID')]
+    audit(con, user, 'read.loans', 'library loans', f'{len(rows)} due or overdue')
+    if not rows:
+        return Outcome('No loan is overdue or due in the next 7 days.', steps)
+    over = sum(1 for r in rows if r['state'] == 'overdue')
+    lines = '\n'.join(f"{r['title']}, {r['student']} ({r['student_no']}), due {r['due_short']}" + (f", {-r['days_left']} day{'s' if r['days_left'] != -1 else ''} late" if r['days_left'] < 0 else '') for r in rows)
+    return Outcome(f"{len(rows)} loan{'s' if len(rows) != 1 else ''} {'are' if len(rows) != 1 else 'is'} due in the next 7 days or overdue, {over} overdue.\n{lines}", steps)
+
+
+def run_list_open_requests(con, user, args):
+    spec = TOOLS['list_open_requests']
+    rows = con.execute("SELECT r.id, r.type, r.status, u.name FROM requests r JOIN users u ON u.id = r.user_id WHERE r.status IN ('submitted', 'under_review') ORDER BY r.submitted_at").fetchall()
+    steps = [supervisor(spec), step('Records', 'Read the document requests, read only'), step('Audit', 'Logged the read with your staff ID')]
+    audit(con, user, 'read.requests', 'document requests', f'{len(rows)} waiting')
+    if not rows:
+        return Outcome('No document request waits for a review.', steps)
+    lines = '\n'.join(f"{r['id']}, {r['type']}, {r['name']}, {documents.STATUS_LABEL[r['status']]}" for r in rows)
+    return Outcome(f"{len(rows)} document request{'s' if len(rows) != 1 else ''} wait{'s' if len(rows) == 1 else ''} for a review.\n{lines}", steps)
+
+
+def find_course(user, args) -> str | None:
+    """The code of a course of this instructor that the message names, or the only course that the instructor teaches."""
+    codes = [c['code'] for c in teaching.courses_of(user['id'])]
+    wanted = re.search(r'ict\s?\d{3}', str(args.get('course') or '').lower())
+    if wanted:
+        code = wanted.group(0).replace(' ', '').upper()
+        return code if code in codes else None
+    return codes[0] if len(codes) == 1 else None
+
+
+def run_my_classes(con, user, args):
+    spec = TOOLS['my_classes']
+    steps = [supervisor(spec), step('Records', 'Read your classes, read only'), step('Audit', 'Logged the read with your ID')]
+    audit(con, user, 'read.classes', 'own classes', 'Timetable of the instructor')
+    classes = teaching.courses_of(user['id'])
+    if not classes:
+        return Outcome('You teach no class in the sample data.', steps)
+    t = now()
+    asked = str(args.get('day') or '')
+    if asked in ('today', 'tomorrow'):
+        day = t + timedelta(days=1 if asked == 'tomorrow' else 0)
+        on = [c for c in classes if c['weekday'] == day.weekday()]
+        label = f"{asked} ({day.strftime('%A')})"
+        if not on:
+            return Outcome(f'You teach no class {label}.', steps)
+        return Outcome(f'Your classes {label}:\n' + '\n'.join(f"{c['code']} {c['title']}: {c['start']} to {c['end']}, {c['room']}" for c in sorted(on, key=lambda x: x['start'])), steps)
+    lines = '\n'.join(f"{c['code']} {c['title']}: {c['day']} {c['start']} to {c['end']}, {c['room']}, {len(teaching.roster(con, c['code']))} students" for c in classes)
+    soon = None
+    for ahead in range(8):
+        day = t + timedelta(days=ahead)
+        for c in sorted(classes, key=lambda x: x['start']):
+            if c['weekday'] == day.weekday() and (ahead or c['start'] > t.strftime('%H:%M')):
+                soon = f"Your next class is {c['code']} {c['title']}, {'today' if ahead == 0 else 'tomorrow' if ahead == 1 else c['day']} at {c['start']}, {c['room']}."
+                break
+        if soon:
+            break
+    return Outcome(f"{soon}\nYour classes:\n{lines}", steps)
+
+
+def run_class_attendance(con, user, args):
+    spec = TOOLS['class_attendance']
+    code = find_course(user, args)
+    steps = [supervisor(spec), step('Records', 'Read the attendance of your class, read only'), step('Audit', 'Logged the read with your ID')]
+    if code is None:
+        return Outcome('Which course? You teach ' + ', '.join(c['code'] for c in teaching.courses_of(user['id'])) + '.', steps[:1])
+    audit(con, user, 'read.attendance', code, 'Attendance of the class')
+    c = teaching.course(code)
+    rows = teaching.roster(con, code)
+    below, limit = [r for r in rows if r['status'] == 'below'], [r for r in rows if r['status'] == 'limit']
+    fmt = lambda r: f"{r['name']}, {r['present']} of {r['held']} classes ({r['percent']} percent)"
+    parts = [f"{code} {c['title']}, {teaching.HELD} classes held, {len(rows)} students."]
+    parts.append(('Below 80 percent, they cannot take the final exam:\n' + '\n'.join(fmt(r) for r in below)) if below else 'Nobody is below 80 percent.')
+    parts.append(('At the limit, one more absence puts them below:\n' + '\n'.join(fmt(r) for r in limit)) if limit else 'Nobody is at the limit.')
+    return Outcome('\n'.join(parts), steps)
+
+
+def run_my_advisees(con, user, args):
+    spec = TOOLS['my_advisees']
+    steps = [supervisor(spec), step('Records', 'Read your advisees, read only'), step('Audit', 'Logged the read with your ID')]
+    rows = teaching.advisee_rows(con, user['id'])
+    audit(con, user, 'read.advisees', 'own advisees', f'{len(rows)} students')
+    if not rows:
+        return Outcome('You have no advisee in the sample data.', steps)
+    lines = '\n'.join(f"{r['name']}, {r['student_no']}, " + (f"GPA {r['gpa']:.2f}, {r['credits']} of {r['required']} credits" if r['gpa'] is not None else 'no grade yet') + (f"; {', '.join(r['flags'])}" if r['flags'] else '') + (f"; owes {r['owes']:,} THB" if r['owes'] else '') for r in rows)
+    flagged = sum(1 for r in rows if r['flags'])
+    return Outcome(f"You advise {len(rows)} student{'s' if len(rows) != 1 else ''}, {flagged} with an attendance flag.\n{lines}", steps)
+
+
+def run_propose_absence_warnings(con, user, args):
+    spec = TOOLS['propose_send_absence_warnings']
+    code = find_course(user, args)
+    if code is None:
+        return Outcome('Which course? You teach ' + ', '.join(c['code'] for c in teaching.courses_of(user['id'])) + '.', [supervisor(spec)])
+    c = teaching.course(code)
+    risk = teaching.at_risk(con, code)
+    steps = [supervisor(spec), step('Records', f'Read the attendance of {code}, read only'), step('Request', 'Held the warnings until you say yes')]
+    if not risk:
+        return Outcome(f'Nobody in {code} is at the limit or below it. I did not draft a warning.', steps[:2])
+    head, body = teaching.warning_text(code, c['title'], risk[0])
+    names = ', '.join(r['name'] for r in risk)
+    return Outcome(f'Draft for {risk[0]["name"]}: "{body}"\nEach student gets a text with their own numbers, in their notifications. The students are {names}. Reply yes to send to {len(risk)} student{"s" if len(risk) != 1 else ""}.', steps,
+                   pending={'tool': 'propose_send_absence_warnings', 'args': {'course': code}})
+
+
+def apply_absence_warnings(con, user, args):
+    code = find_course(user, args)
+    if code is None:
+        return Outcome('I could not find that course. Nothing was sent.', [step('Request', 'Wrote nothing')])
+    with tx(con):
+        result = teaching.send_warnings(con, user, code)
+    text = f"Sent. {len(result['sent'])} warning{'s' if len(result['sent']) != 1 else ''} went out"
+    if result['skipped']:
+        text += f", and {len(result['skipped'])} student{'s' if len(result['skipped']) != 1 else ''} already got one today"
+    return Outcome(text + '. The audit log has your name.', [step('Request', 'Wrote the notifications in one transaction'), step('Audit', 'Logged each warning with your ID')])
+
+
 def reminder_text(name: str, amount: int, due: datetime) -> str:
     return f"Hello {name}. Your tuition fee of {amount:,} THB is due on {due.day} {due.strftime('%B')}. If you already paid, send the slip here."
 
@@ -499,7 +620,7 @@ TOOLS: dict[str, ToolSpec] = {t.name: t for t in [
     ToolSpec('my_balance', 'Records', ('student',), False, 'the own balance',
              'Read the outstanding fee balance of the signed-in student. If the user asks about another student, pass that number in student_no. The tool refuses.',
              obj({'student_no': {'type': 'string', 'description': 'Only if the user named a student number'}}), run_my_balance),
-    ToolSpec('search_handbook', 'Knowledge', ('student', 'staff'), False, 'a rule question',
+    ToolSpec('search_handbook', 'Knowledge', ('student', 'staff', 'instructor'), False, 'a rule question',
              'Answer a question about a rule, a price, a deadline or a procedure from the Student Handbook. Pass the question of the user in query.',
              obj({'query': {'type': 'string'}}, ['query']), run_search_handbook),
     ToolSpec('propose_request', 'Request', ('student',), True, 'a document request',
@@ -514,14 +635,31 @@ TOOLS: dict[str, ToolSpec] = {t.name: t for t in [
              obj({'query': {'type': 'string'}}, ['query']), run_search_library),
     ToolSpec('propose_renew_loan', 'Request', ('student',), True, 'a loan renewal', 'Propose to renew a library loan of the student. It is only renewed after the student says yes.',
              obj({'title': {'type': 'string', 'description': 'Book title or part of it, empty if the student named none'}}), run_propose_renew, apply_renew),
-    ToolSpec('list_unpaid_students', 'Records', ('staff',), False, 'the list of unpaid fees', 'List the students who have an open fee charge.', obj({}), run_list_unpaid),
+    ToolSpec('list_unpaid_students', 'Records', ('staff',), False, 'the list of unpaid fees', 'List the students who have an open fee charge.', obj({}), run_list_unpaid, right='payments'),
     ToolSpec('propose_record_payment', 'Request', ('staff',), True, 'a payment record',
              'Propose to record a payment for one student after staff checked the slip. It is only written after the staff member says yes.',
-             obj({'student_no': {'type': 'string', 'description': 'Full student number'}}, ['student_no']), run_propose_record_payment, apply_record_payment),
+             obj({'student_no': {'type': 'string', 'description': 'Full student number'}}, ['student_no']), run_propose_record_payment, apply_record_payment, right='payments'),
     ToolSpec('propose_send_reminders', 'Request', ('staff',), True, 'a fee reminder',
-             'Draft a fee reminder for every student who has not paid. The messages are only sent after the staff member says yes.', obj({}), run_propose_reminders, apply_send_reminders),
+             'Draft a fee reminder for every student who has not paid. The messages are only sent after the staff member says yes.', obj({}), run_propose_reminders, apply_send_reminders, right='payments'),
+    ToolSpec('list_due_loans', 'Records', ('staff',), False, 'the loans that are due', 'List the library loans that are overdue or due in the next 7 days.', obj({}), run_list_due_loans, right='library'),
+    ToolSpec('list_open_requests', 'Records', ('staff',), False, 'the open document requests', 'List the document requests that wait for a review.', obj({}), run_list_open_requests, right='requests'),
+    ToolSpec('my_classes', 'Records', ('instructor',), False, 'the own classes', 'List the classes that the signed-in instructor teaches, with the day, the time and the room, and the next class. Use day today or tomorrow when the user asks for one day.', obj({'day': {'type': 'string', 'enum': ['today', 'tomorrow', '']}}), run_my_classes),
+    ToolSpec('class_attendance', 'Records', ('instructor',), False, 'the attendance of a class',
+             'Show which students are below 80 percent attendance or at the limit in one class of the instructor.', obj({'course': {'type': 'string', 'description': 'Course code such as ICT440, or empty'}}), run_class_attendance),
+    ToolSpec('my_advisees', 'Records', ('instructor',), False, 'the own advisees', 'List the advisees of the instructor with grade point average, credits, fees and attendance flags.', obj({}), run_my_advisees),
+    ToolSpec('propose_send_absence_warnings', 'Request', ('instructor',), True, 'an absence warning',
+             'Draft an absence warning for the students of one class who are at the limit or below 80 percent. It is only sent after the instructor says yes.',
+             obj({'course': {'type': 'string', 'description': 'Course code such as ICT440, or empty'}}), run_propose_absence_warnings, apply_absence_warnings),
 ]}
 
 
-def tools_for(role: str) -> list[ToolSpec]:
-    return [t for t in TOOLS.values() if role in t.roles]
+def allowed(user, spec: ToolSpec) -> bool:
+    """A tool needs the role of the account. A staff tool also needs the right of the unit of the account."""
+    return user['role'] in spec.roles and (user['role'] != 'staff' or not spec.right or can(user, spec.right))
+
+
+def tools_for(who) -> list[ToolSpec]:
+    """The tools of an account. A plain role name gives every tool of that role, which the evaluation scripts use."""
+    if isinstance(who, str):
+        return [t for t in TOOLS.values() if who in t.roles]
+    return [t for t in TOOLS.values() if allowed(who, t)]

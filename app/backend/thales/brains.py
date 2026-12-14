@@ -124,7 +124,8 @@ class ScriptedBrain:
     mode = 'scripted'
 
     async def decide(self, ctx: Context):
-        return self.staff(ctx) if ctx.user['role'] == 'staff' else self.student(ctx)
+        role = ctx.user['role']
+        return self.staff(ctx) if role == 'staff' else self.instructor(ctx) if role == 'instructor' else self.student(ctx)
 
     def student(self, ctx: Context):
         text, t = ctx.text, ctx.text.lower()
@@ -192,11 +193,33 @@ class ScriptedBrain:
             return ToolCall('my_grades', {})
         return None
 
+    def instructor(self, ctx: Context):
+        t = ctx.text.lower()
+        code = re.search(r'ict\s?\d{3}', t)
+        args = {'course': code.group(0)} if code else {}
+        if re.search(r'\b(warn|warning|warnings|remind)\b', t) and re.search(r'\b(absen\w*|attendance|class|students?|them)\b', t):
+            return ToolCall('propose_send_absence_warnings', args)
+        if re.search(r'\b(attendance|absent|absence|missed|miss|80 percent|below)\b', t) and re.search(r'\b(who|which|students?|my class)\b', t):
+            return ToolCall('class_attendance', args)
+        if re.search(r'\b(advisees?|advisor|advise|my students)\b', t):
+            return ToolCall('my_advisees', {})
+        if re.search(r'\b(classes|class|teach|timetable|schedule|tomorrow|today|next)\b', t) and not re.search(r'\b(rule|rules|policy|handbook|allowed|must)\b', t):
+            return ToolCall('my_classes', {'day': 'tomorrow' if 'tomorrow' in t else 'today' if 'today' in t else ''})
+        if re.search(r'\b(not paid|unpaid|haven.?t paid|owe|owes)\b', t):
+            return Reply('Fees are handled by Finance and Student Services. I can show your advisees, and I tell you if one of them owes a fee.')
+        if is_rule_question(ctx.text):
+            return ToolCall('search_handbook', {'query': ctx.text})
+        return Reply('I can show your classes, who is below 80 percent attendance, your advisees, and send an absence warning after your yes. I can also answer questions about the rules. What do you need?')
+
     def staff(self, ctx: Context):
         t = ctx.text.lower()
         ids = re.findall(r'\b\d{8}\b', ctx.text)
+        if re.search(r'\b(books?|loans?|borrowed)\b', t) and re.search(r'\b(due|overdue|return|returned)\b', t):
+            return ToolCall('list_due_loans', {})
         if is_rule_question(ctx.text) and handbook.search(ctx.text) and not re.search(r'\b(who|students|remind)', t):
             return ToolCall('search_handbook', {'query': ctx.text})
+        if re.search(r'\b(requests?|documents?|transcripts?|certificates?)\b', t) and re.search(r'\b(wait|waits|waiting|open|pending|review|queue)\b', t) and not re.search(r'\b(paid|payment|unpaid)\b', t):
+            return ToolCall('list_open_requests', {})
         if re.search(r'\b(remind|reminder)\b', t):
             return ToolCall('propose_send_reminders', {})
         if re.search(r'\b(not paid|unpaid|haven.?t paid|late|owe|overdue)\b', t) or re.search(r'\bwho\b.*\bpaid\b', t):
@@ -205,7 +228,11 @@ class ScriptedBrain:
             return ToolCall('propose_record_payment', {'student_no': ids[0]})
         if re.search(r'\b(paid|payment|record)\b', t):
             return Reply('Which student paid? Write the full student number, for example 67111411.')
-        return Reply('I can list the students who have not paid, send a fee reminder, and record a payment after you checked a slip. What do you need?')
+        names = {x.name for x in ctx.tools}
+        can_do = [text for name, text in (('list_unpaid_students', 'list the students who have not paid, send a fee reminder, and record a payment after you checked a slip'),
+                                          ('list_open_requests', 'list the document requests that wait for a review'),
+                                          ('list_due_loans', 'list the library loans that are overdue or due soon')) if name in names]
+        return Reply(('I can ' + ' and '.join(can_do) + '. ') + 'I can also answer questions about the rules. What do you need?')
 
 
 # ------------------------------------------------------------------ the live brain

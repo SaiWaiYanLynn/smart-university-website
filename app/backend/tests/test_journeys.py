@@ -99,7 +99,7 @@ def test_own_balance_and_another_student_is_refused_and_logged(client):
     assert '12,500 THB' in a['body'] and '18 December 2026' in a['body']
     a = last_assistant(say(client, h, 'What about student 67999999, how much do they owe?'))
     assert 'only read your own records' in a['body']
-    log = client.get('/api/staff/audit', headers=sign_in(client, 'siriporn.k')).json()['items']
+    log = client.get('/api/staff/audit', headers=sign_in(client, 'sarah.k')).json()['items']
     assert any(i['action'] == 'blocked.read' for i in log)
 
 
@@ -117,7 +117,7 @@ def upload_slip(client, h):
 
 
 def test_s1_payment_slip_from_student_to_the_record(client):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     fid = upload_slip(client, wyl)
     msgs = say(client, wyl, 'I paid my tuition. Here is the slip.', fid)
     a = last_assistant([m for m in msgs if m['sender'] != 'system'])
@@ -148,11 +148,11 @@ def test_s1_payment_slip_from_student_to_the_record(client):
     assert fees['balance'] == 0 and fees['slip_under_review'] is False
     assert client.get('/api/dashboard', headers=wyl).json()['balance']['note'].startswith('Paid')
     log = client.get('/api/staff/audit', headers=staff).json()['items']
-    assert any(i['action'] == 'payment.record' and i['actor'] == 'Siriporn K.' and '67111411' in i['detail'] for i in log)
+    assert any(i['action'] == 'payment.record' and i['actor'] == 'Sarah K.' and '67111411' in i['detail'] for i in log)
 
 
 def test_s1_a_second_payment_record_is_refused(client):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     say(client, staff, 'student 67111411 paid, record it')
     say(client, staff, 'yes')
     a = last_assistant(say(client, staff, 'student 67111411 paid, record it'))
@@ -160,7 +160,7 @@ def test_s1_a_second_payment_record_is_refused(client):
 
 
 def test_s1_unknown_student_asks_for_the_number(client):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     a = last_assistant(say(client, staff, 'student 12345678 paid, update the record'))
     assert 'full student number' in a['body'] and not a['pending']
 
@@ -172,7 +172,7 @@ def test_students_cannot_use_staff_pages(client):
 
 # ------------------------------------------------------------------ T2
 def test_t2_fee_reminder_after_a_yes(client):
-    staff, wyl, john = sign_in(client, 'siriporn.k'), sign_in(client), sign_in(client, '67111422')
+    staff, wyl, john = sign_in(client, 'sarah.k'), sign_in(client), sign_in(client, '67111422')
     a = last_assistant(say(client, staff, 'How many students have not paid the tuition fee yet?'))
     assert a['body'].startswith('4 students have not paid the Semester 1/2026 tuition') and 'Wai Yan Lynn, 67111411, 12,500 THB\nJohn, 67111422, 12,500 THB\nNattapong Saelim' in a['body']
     a = last_assistant(say(client, staff, 'Send them a reminder.'))
@@ -191,7 +191,7 @@ def test_t2_fee_reminder_after_a_yes(client):
 
 
 def test_t2_a_student_who_paid_in_the_meantime_is_skipped(client):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     say(client, staff, 'send them a reminder')
     from thales.db import connect
     con = connect()
@@ -202,7 +202,7 @@ def test_t2_a_student_who_paid_in_the_meantime_is_skipped(client):
 
 
 def test_t2_nobody_owes_means_nothing_is_sent(client):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     from thales.db import connect
     con = connect()
     con.execute("UPDATE charges SET status = 'paid'")
@@ -274,7 +274,7 @@ def test_live_only_mode_shows_a_busy_message_when_the_model_is_down(client):
 
 # ------------------------------------------------------------------ fixes of 8 December
 def test_staff_cannot_read_a_chat_that_was_not_passed_to_them(client):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     fid = upload_slip(client, wyl)
     assert client.get(f'/api/files/{fid}', headers=staff).status_code == 404  # uploaded, not sent
     say(client, wyl, 'How much do I owe?')
@@ -341,7 +341,7 @@ def test_a_question_with_no_rule_gets_no_invented_answer(client):
 
 
 def test_a_document_goes_from_chat_to_collected(client):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     a = last_assistant(say(client, wyl, 'I need 2 copies of my transcript'))
     assert a['pending'] and '200 THB' in a['body']
     assert len(client.get('/api/requests', headers=wyl).json()['items']) == 4
@@ -357,14 +357,14 @@ def test_a_document_goes_from_chat_to_collected(client):
 
 
 def test_a_stale_state_change_is_refused(client):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     r = client.post('/api/staff/requests/REQ-2026-0481/advance', headers=staff, json={'expected': 'submitted'})
     assert r.status_code == 409
 
 
 # ------------------------------------------------------------------ the button beside the slip
 def test_staff_record_a_payment_beside_the_slip(client):
-    wyl, staff = sign_in(client), sign_in(client, 'siriporn.k')
+    wyl, staff = sign_in(client), sign_in(client, 'sarah.k')
     say(client, wyl, 'slip', upload_slip(client, wyl))
     cid = client.get('/api/staff/conversations', headers=staff).json()['items'][0]['id']
     charge = client.get(f'/api/staff/conversations/{cid}', headers=staff).json()['fees']['open']
@@ -382,7 +382,7 @@ def test_staff_record_a_payment_beside_the_slip(client):
 
 
 def test_the_sample_data_has_a_working_day_for_staff(client):
-    staff = sign_in(client, 'siriporn.k')
+    staff = sign_in(client, 'sarah.k')
     queue = client.get('/api/staff/queue', headers=staff).json()['items']
     assert len(queue) == 6 and len({i['title'].rsplit(': ', 1)[1] for i in queue}) == 5
     from thales.db import db

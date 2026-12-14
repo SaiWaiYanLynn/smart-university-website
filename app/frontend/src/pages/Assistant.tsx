@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Composer, MessageList, TracePanel } from '../components/Chat'
-import { Banner, Button, DemoLabel, Dialog } from '../components/ui'
+import { Banner, Button, Dialog } from '../components/ui'
 import { api, ApiError, dropSession, tokenStore } from '../lib/api'
 import { withThinkingTime } from '../lib/assistant'
 import type { ChatMessage, Thread } from '../lib/types'
@@ -121,7 +121,7 @@ export default function Assistant({ compact = false }: { compact?: boolean }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3"><h1 className="sr-only">Ask the assistant</h1><DemoLabel />
+      <div className="flex flex-wrap items-center gap-3"><h1 className="sr-only">Ask the assistant</h1>
         {t && <span className="text-body-12 text-muted-foreground">{modeNote}</span>}
       </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">

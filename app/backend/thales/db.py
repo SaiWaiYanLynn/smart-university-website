@@ -68,6 +68,10 @@ CREATE TABLE IF NOT EXISTS pending_actions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
   tool TEXT NOT NULL, args TEXT NOT NULL, summary TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting'
 );
+CREATE TABLE IF NOT EXISTS attendance (
+  course TEXT NOT NULL, student_id TEXT NOT NULL REFERENCES users(id), session TEXT NOT NULL, present INTEGER NOT NULL, PRIMARY KEY (course, student_id, session)
+);
+CREATE TABLE IF NOT EXISTS advisees (instructor_id TEXT NOT NULL REFERENCES users(id), student_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (instructor_id, student_id));
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor_id TEXT NOT NULL, actor_name TEXT NOT NULL,
   action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL
@@ -84,7 +88,14 @@ USERS = [
           ('u_li', 'Li Wei', '67111465', 'Business', 3), ('u_sof', 'Sofia Cruz', '67111488', 'Tourism', 3),
           ('u_min', 'Min Thu', '66111209', 'ICT', 4), ('u_rah', 'Rahul Verma', '66111233', 'Engineering', 4),
           ('u_aye', 'Aye Chan', '68111502', 'ICT', 2), ('u_pim', 'Pimchanok Rattana', '68111517', 'Nursing', 2))],
-    ('u_sk', 'Siriporn K.', 'staff', 'siriporn.k@thales.example', 'thales', 'siriporn.k', None, None, None, 'Student Services', 'SK'),
+    # Two instructors, who teach courses of the ICT timetable (see teaching.py). The unit is the faculty.
+    ('u_anan', 'Dr. Adams', 'instructor', 'adams@thales.example', 'thales', 'dr.adams', None, None, None, 'ICT Faculty', 'DA'),
+    ('u_suda', 'Dr. Stone', 'instructor', 'stone@thales.example', 'thales', 'dr.stone', None, None, None, 'ICT Faculty', 'DS'),
+    ('u_sk', 'Sarah K.', 'staff', 'sarah.k@thales.example', 'thales', 'sarah.k', None, None, None, 'Student Services', 'SK'),
+    # One staff account for each other unit. The unit decides what the account may see and do (see rights.py).
+    ('u_np', 'Emma P.', 'staff', 'emma.p@thales.example', 'thales', 'emma.p', None, None, None, 'Registrar', 'EP'),
+    ('u_st', 'David T.', 'staff', 'david.t@thales.example', 'thales', 'david.t', None, None, None, 'Finance', 'DT'),
+    ('u_kl', 'Lucy L.', 'staff', 'lucy.l@thales.example', 'thales', 'lucy.l', None, None, None, 'Library', 'LL'),
 ]
 # The team members who test the website. They sign in with their student ID and the password thales.
 # They exist only when THALES_TESTERS is true, so that the demonstration data stays as it is. Each one has the record of Wai Yan Lynn.
@@ -147,7 +158,7 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     day0 = start.replace(hour=0, minute=0, second=0, microsecond=0)
     kept_links = con.execute('SELECT user_id, channel, external_id, chatwoot_conversation_id, linked_at FROM channel_links').fetchall()  # a reset keeps LINE and Telegram linked
     for t in ('link_codes', 'channel_links', 'loans', 'books', 'pending_actions', 'messages', 'files', 'conversations', 'notifications', 'request_events', 'requests', 'payments', 'charges',
-              'bookings', 'slots', 'rooms', 'users', 'audit'):
+              'attendance', 'advisees', 'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
     users = USERS + (TESTERS if settings.testers else [])
@@ -183,13 +194,13 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         at = iso(day0 - timedelta(days=next(paid_days)) + timedelta(hours=10, minutes=20))
         con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (cur.lastrowid,))
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, TUITION, 'u_sk', at))
-        history.append((at, 'u_sk', 'Siriporn K.', 'payment.record', f'charge {cur.lastrowid}', f'{name} {no} {TUITION} THB'))
+        history.append((at, 'u_sk', 'Sarah K.', 'payment.record', f'charge {cur.lastrowid}', f'{name} {no} {TUITION} THB'))
     def at_day(days: int, hour: int, minute: int) -> str:
         return iso(day0 - timedelta(days=days) + timedelta(hours=hour, minutes=minute))
     history += [
         (at_day(11, 10, 5), 'u_wyl', 'Wai Yan Lynn', 'request.create', 'REQ-2026-0455', 'Enrollment certificate, collect at the Registrar'),
-        (at_day(8, 9, 20), 'u_sk', 'Siriporn K.', 'request.state', 'REQ-2026-0455', 'Submitted to under review'),
-        (at_day(6, 15, 40), 'u_sk', 'Siriporn K.', 'request.state', 'REQ-2026-0455', 'Under review to ready'),
+        (at_day(8, 9, 20), 'u_sk', 'Sarah K.', 'request.state', 'REQ-2026-0455', 'Submitted to under review'),
+        (at_day(6, 15, 40), 'u_sk', 'Sarah K.', 'request.state', 'REQ-2026-0455', 'Under review to ready'),
         (at_day(5, 9, 30), 'u_wyl', 'Wai Yan Lynn', 'read.timetable', 'own record', 'Timetable of Semester 1/2026'),
         (at_day(3, 20, 12), 'u_wyl', 'Wai Yan Lynn', 'read.loans', 'own record', 'Two books on loan'),
         (at_day(2, 11, 34), 'u_wyl', 'Wai Yan Lynn', 'booking.create', 'Library Room B2', 'Study room for 3 people'),
@@ -244,6 +255,8 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         times = [(state, iso(day0 - timedelta(days=d) + timedelta(hours=h, minutes=m))) for state, d, h, m in events]
         con.execute('INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?)', (rid, uid, kind, times[0][1], times[-1][0], copies, delivery, fee, channel))
         con.executemany('INSERT INTO request_events (request_id, status, at) VALUES (?,?,?)', [(rid, state, at) for state, at in times])
+    from . import teaching  # imported here, because teaching imports this module
+    teaching.seed(con, day0, settings.testers)
 
 
 SCHEMA_VERSION = 10  # Raise it when SCHEMA changes. The prototype holds only sample data, so a new version rebuilds the database.

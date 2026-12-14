@@ -1,7 +1,7 @@
 import { CalendarCheck, ClipboardList, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Photo, PublicShell, wrap } from '../components/Public'
-import { buttonClass, Card, DemoLabel } from '../components/ui'
+import { buttonClass, Card } from '../components/ui'
 import { CAMPUS, FACULTIES, NEWS, PROGRAMS, VOICES } from '../content/site'
 
 const STATS = [[String(PROGRAMS.length), 'Programs, from bachelor to MBA'], [String(FACULTIES.length), 'Faculties on one campus'], ['9,800', 'Students from 31 countries'], ['420', 'Academic and support staff']]
@@ -18,8 +18,7 @@ export default function Home() {
     <PublicShell>
       <div className={`${wrap} grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-20`}>
         <div>
-          <DemoLabel />
-          <h1 className="mt-4 text-heading-32 text-foreground md:text-heading-40">One place for everything you need at Thales University</h1>
+          <h1 className="text-heading-32 text-foreground md:text-heading-40">One place for everything you need at Thales University</h1>
           <p className="mt-4 text-body-16 text-muted-foreground">Ask a question, book a study room and follow your requests. Every change asks for your yes first.</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/login" className={buttonClass('primary')}>Log in to your portal</Link>

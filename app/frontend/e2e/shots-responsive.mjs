@@ -20,7 +20,7 @@ for (const [w, h] of [[390, 844], [768, 1024]]) {
   await p.goto(base + '/bookings/1'); await p.getByText('Booking details').waitFor(); await wide(p, `${w} booking-detail`); await p.screenshot({ path: `${out}/${w}-booking-detail.png`, fullPage: true })
   await p.getByRole('button', { name: /Open the menu/ }).click().catch(() => {}); await p.screenshot({ path: `${out}/${w}-menu.png` })
   const s = await ctx.newPage(); await s.goto(base + '/login'); await s.evaluate(() => localStorage.clear()); await s.reload(); await s.getByRole('heading', { name: 'Log in to your portal' }).waitFor()
-  await s.getByRole('button', { name: /Siriporn/ }).click(); await s.waitForURL('**/staff/queue'); await s.getByText('Chats and requests that wait').waitFor(); await wide(s, `${w} staff-queue`)
+  await s.getByLabel('Username', { exact: true }).fill('sarah.k'); await s.getByLabel('Password', { exact: true }).fill('thales'); await s.getByRole('button', { name: 'Log in', exact: true }).click(); await s.waitForURL('**/staff/queue'); await s.getByText('Chats and requests that wait').waitFor(); await wide(s, `${w} staff-queue`)
   await s.screenshot({ path: `${out}/${w}-staff-queue.png`, fullPage: true })
   await s.goto(base + '/staff/audit'); await s.getByText('Every change, every personal read').waitFor(); await wide(s, `${w} staff-audit`); await s.screenshot({ path: `${out}/${w}-staff-audit.png`, fullPage: true })
   await ctx.close()

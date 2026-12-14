@@ -39,7 +39,7 @@ def test_a_room_that_is_too_small_or_a_wrong_slot_is_refused(client):
     assert client.post('/api/bookings', headers=h, json={'slot_id': s['slot_id'], 'people': 6}).status_code == 409
     assert client.post('/api/bookings', headers=h, json={'slot_id': 99999, 'people': 2}).status_code == 404
     assert client.post('/api/bookings', headers=h, json={'slot_id': s['slot_id'], 'people': 0}).status_code == 422
-    assert client.post('/api/bookings', headers=sign_in(client, 'siriporn.k'), json={'slot_id': s['slot_id'], 'people': 2}).status_code == 403
+    assert client.post('/api/bookings', headers=sign_in(client, 'sarah.k'), json={'slot_id': s['slot_id'], 'people': 2}).status_code == 403
 
 
 def test_a_started_time_is_past_and_cannot_be_booked(client):

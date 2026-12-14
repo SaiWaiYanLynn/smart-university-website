@@ -31,7 +31,7 @@ with TestClient(app) as c:
         print(f"\n> {text}\n[{a['mode']}, {time.monotonic() - t0:.1f} s] {a['body']}")
         return a
 
-    w, s = sign('67111411'), sign('siriporn.k')
+    w, s = sign('67111411'), sign('sarah.k')
     say(w, 'I need a study room for my group on Thursday afternoon')
     say(w, '6 people')
     say(w, 'Library Room B2')

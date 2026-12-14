@@ -8,10 +8,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, db
+from . import auth, db, rights
 from .config import now, restart_clock, settings
 from .routes_channels import router as channels_router
 from .routes_chat import router as chat_router
+from .routes_instructor import router as instructor_router
 from .routes_staff import router as staff_router
 from .routes_student import router as student_router
 
@@ -34,7 +35,8 @@ class LoginIn(BaseModel):
 
 def user_json(u) -> dict:
     return {'id': u['id'], 'name': u['name'], 'role': u['role'], 'initials': u['initials'], 'email': u['email'],
-            'username': u['username'], 'student_no': u['student_no'], 'program': u['program'], 'year': u['year'], 'unit': u['unit']}
+            'username': u['username'], 'student_no': u['student_no'], 'program': u['program'], 'year': u['year'], 'unit': u['unit'],
+            'rights': rights.describe(u) if u['role'] in ('staff', 'instructor') else None}
 
 
 @app.post('/api/login')
@@ -77,6 +79,7 @@ def reset(x_reset_key: str | None = Header(default=None)):
 app.include_router(student_router)
 app.include_router(chat_router)
 app.include_router(staff_router)
+app.include_router(instructor_router)
 app.include_router(channels_router)
 
 # A container serves the built website from the same address as the API. On a laptop the Vite server does it instead.
