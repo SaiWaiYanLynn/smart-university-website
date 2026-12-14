@@ -153,7 +153,10 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
     users = USERS + (TESTERS if settings.testers else [])
     con.executemany('INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?)', users)
     con.executemany('INSERT INTO rooms VALUES (?,?,?,?)', ROOMS)
+    ids = {u[0] for u in users}
     for link in kept_links:
+        if link['user_id'] not in ids:  # a tester who linked a chat app, after THALES_TESTERS went off, has no account any more
+            continue
         con.execute('INSERT INTO channel_links (user_id, channel, external_id, chatwoot_conversation_id, linked_at) VALUES (?,?,?,?,?)', tuple(link))
     for room_id, _n, _c, _p in ROOMS:
         for d in (d for d in range(SLOT_DAYS) if (day0 + timedelta(days=d)).weekday() < 5):

@@ -408,3 +408,17 @@ def test_the_tester_accounts_exist_only_when_the_setting_is_on(client, monkeypat
     monkeypatch.setattr(settings, 'testers', False)
     with db() as con:
         seed(con)
+
+
+def test_a_reset_after_the_testers_go_away_keeps_the_other_links(client, monkeypatch):
+    from thales.config import settings
+    from thales.db import db, seed
+    monkeypatch.setattr(settings, 'testers', True)
+    with db() as con:
+        seed(con)
+        con.execute("INSERT INTO channel_links (user_id, channel, external_id, linked_at) VALUES ('u_pyae', 'telegram', '111', '2026-12-14T10:00:00')")
+        con.execute("INSERT INTO channel_links (user_id, channel, external_id, linked_at) VALUES ('u_wyl', 'telegram', '222', '2026-12-14T10:00:00')")
+    monkeypatch.setattr(settings, 'testers', False)
+    with db() as con:
+        seed(con)
+        assert [r['user_id'] for r in con.execute('SELECT user_id FROM channel_links')] == ['u_wyl']
