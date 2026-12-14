@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     openrouter_model: str = 'nvidia/nemotron-3.5-lightning:free'  # passed 5 of 5 tool calling checks on 24 November
     assistant_mode: str = 'auto'  # auto, live or scripted
     model_daily_cap: int = 40  # live model calls for each day. Above it, a scripted answer is used. The free tier allows 50.
+    testers: bool = False  # true adds the accounts of the team members who test the website, with the record of Wai Yan Lynn. Keep it false for the presentation.
     allow_reset: bool = True  # a public address sets it to false, so a stranger cannot wipe the sample data
     reset_key: str = ''  # with allow_reset false, a reset still works for a caller that sends this secret in the header X-Reset-Key
     frontend_dir: str = ''  # the built website. A container serves it from the same address as the API.

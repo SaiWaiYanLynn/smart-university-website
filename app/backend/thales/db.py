@@ -86,6 +86,13 @@ USERS = [
           ('u_aye', 'Aye Chan', '68111502', 'ICT', 2), ('u_pim', 'Pimchanok Rattana', '68111517', 'Nursing', 2))],
     ('u_sk', 'Siriporn K.', 'staff', 'siriporn.k@thales.example', 'thales', 'siriporn.k', None, None, None, 'Student Services', 'SK'),
 ]
+# The team members who test the website. They sign in with their student ID and the password thales.
+# They exist only when THALES_TESTERS is true, so that the demonstration data stays as it is. Each one has the record of Wai Yan Lynn.
+TESTERS = [
+    ('u_pyae', 'Pyae Sone', 'student', 'pyae.sone@thales.example', 'thales', '67111336', '67111336', 'ICT', 3, None, 'PS'),
+    ('u_nang', 'Nang Ying Noom Lao', 'student', 'nang.ying.noom.lao@thales.example', 'thales', '67111378', '67111378', 'ICT', 3, None, 'NL'),
+    ('u_myat', 'Myat Hsu Hnin', 'student', 'myat.hsu.hnin@thales.example', 'thales', '68111423', '68111423', 'ICT', 3, None, 'MH'),
+]
 ROOMS = [
     ('B2', 'Library Room B2', 6, 'Library, floor 2'),
     ('B4', 'Library Room B4', 8, 'Library, floor 4'),
@@ -143,7 +150,8 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
               'bookings', 'slots', 'rooms', 'users', 'audit'):
         con.execute(f'DELETE FROM {t}')
     con.execute("DELETE FROM sqlite_sequence")
-    con.executemany('INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?)', USERS)
+    users = USERS + (TESTERS if settings.testers else [])
+    con.executemany('INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?)', users)
     con.executemany('INSERT INTO rooms VALUES (?,?,?,?)', ROOMS)
     for link in kept_links:
         con.execute('INSERT INTO channel_links (user_id, channel, external_id, chatwoot_conversation_id, linked_at) VALUES (?,?,?,?,?)', tuple(link))
@@ -161,13 +169,13 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         if slot:  # a demo date on another weekday can push a booking onto a weekend, which has no slot
             con.execute("UPDATE slots SET status='booked' WHERE id=?", (slot['id'],))
             con.execute('INSERT INTO bookings (slot_id, user_id, people, created_at) VALUES (?,?,?,?)', (slot['id'], uid, people, iso(start - timedelta(days=1))))
-    students = [u for u in USERS if u[2] == 'student']
+    students = [u for u in users if u[2] == 'student']
     history: list[tuple] = []  # audit records of the days before today, written in time order after the loop
     paid_days = iter((13, 11, 8, 6, 5, 1))  # days before today on which Student Services recorded each payment
     for u in students:
         uid, name, no = u[0], u[1], u[6]
         cur = con.execute('INSERT INTO charges (user_id, description, amount, due_date) VALUES (?,?,?,?)', (uid, 'Tuition, Semester 1/2026', TUITION, '2026-12-18'))
-        if uid in UNPAID:
+        if uid in UNPAID or uid in {t[0] for t in TESTERS}:
             continue
         at = iso(day0 - timedelta(days=next(paid_days)) + timedelta(hours=10, minutes=20))
         con.execute("UPDATE charges SET status = 'paid' WHERE id = ?", (cur.lastrowid,))
@@ -192,7 +200,11 @@ def seed(con: sqlite3.Connection, start: datetime | None = None) -> None:
         con.execute('INSERT INTO payments (charge_id, amount, recorded_by, recorded_at) VALUES (?,?,?,?)', (cur.lastrowid, 12500, 'u_sk', paid_at))
     from .library import BOOKS, LOANS  # imported here, because library imports this module
     con.executemany('INSERT INTO books VALUES (?,?,?,?,?,?)', BOOKS)
-    for uid, book, days, renewals in LOANS:
+    loans = list(LOANS)
+    if settings.testers:  # each tester borrows Clean Architecture, due in 3 days, and a second book. The library gets 3 more copies of the first book.
+        con.execute('UPDATE books SET copies = copies + 3 WHERE id = 1')
+        loans += [(t[0], b, d, 0) for t in TESTERS for b, d in ((1, 3), (2, 14))]
+    for uid, book, days, renewals in loans:
         con.execute('INSERT INTO loans (user_id, book_id, due_date, renewals) VALUES (?,?,?,?)', (uid, book, (day0 + timedelta(days=days)).strftime('%Y-%m-%d'), renewals))
     notes = [('Your request is under review', 'REQ-2026-0481 is under review at the Registrar.', start, 0),
              ('Request submitted', 'REQ-2026-0481, official transcript, 2 copies.', day0 - timedelta(days=1) + timedelta(hours=14, minutes=31), 1)]

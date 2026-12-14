@@ -389,3 +389,22 @@ def test_the_sample_data_has_a_working_day_for_staff(client):
     with db() as con:
         assert con.execute("SELECT COUNT(*) FROM users WHERE role = 'student'").fetchone()[0] == 10
         assert con.execute('SELECT COUNT(*) FROM bookings').fetchone()[0] == 6
+
+
+def test_the_tester_accounts_exist_only_when_the_setting_is_on(client, monkeypatch):
+    from thales.config import settings
+    from thales.db import db, seed
+    assert client.post('/api/login', json={'username': '67111336', 'password': 'thales'}).status_code == 401
+    monkeypatch.setattr(settings, 'testers', True)
+    with db() as con:
+        seed(con)
+    for number, name in (('67111336', 'Pyae Sone'), ('67111378', 'Nang Ying Noom Lao'), ('68111423', 'Myat Hsu Hnin')):
+        r = client.post('/api/login', json={'username': number, 'password': 'thales'})
+        assert r.status_code == 200
+        headers = {'Authorization': 'Bearer ' + r.json()['token']}
+        page = client.get('/api/library', headers=headers).json()
+        assert [l['title'] for l in page['loans']] == ['Clean Architecture', 'Computer Networking: A Top-Down Approach']
+        assert client.get('/api/me', headers=headers).json()['name'] == name
+    monkeypatch.setattr(settings, 'testers', False)
+    with db() as con:
+        seed(con)

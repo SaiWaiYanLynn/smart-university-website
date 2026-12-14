@@ -16,7 +16,8 @@ _ICT_YEAR_3 = [
     (3, '09:00', '12:00', 'ICT430', 'Mobile Applications', 'Lab 2', 'Dr. Pimchai'),
     (4, '09:00', '12:00', 'ICT450', 'Technical English', 'Room 3-204', 'Ms. Ratana'),
 ]
-TIMETABLES = {'u_wyl': _ICT_YEAR_3, 'u_john': _ICT_YEAR_3, 'u_nat': _ICT_YEAR_3}
+TESTERS = ('u_pyae', 'u_nang', 'u_myat')  # the team members who test the website have the record of Wai Yan Lynn
+TIMETABLES = {'u_wyl': _ICT_YEAR_3, 'u_john': _ICT_YEAR_3, 'u_nat': _ICT_YEAR_3, **{u: _ICT_YEAR_3 for u in TESTERS}}
 
 _COURSES = {
     '1/2024': [('GEN101', 'English Communication I'), ('GEN102', 'Academic Skills'), ('MTH101', 'Calculus I'), ('ICT101', 'Programming Fundamentals'),
@@ -33,6 +34,7 @@ GRADES = {
     'u_wyl': {'1/2024': 'B+ A B A B+ B', '2/2024': 'B+ B F A B+ B+', '1/2025': 'A B B+ B C+ B+', '2/2025': 'A B+ B B+ B+'},
     'u_john': {'1/2024': 'B B+ C+ B+ B B', '2/2024': 'B C+ C B+ B B', '1/2025': 'B+ B B C+ C B', '2/2025': 'B B+ B A B'},
 }
+GRADES.update({u: GRADES['u_wyl'] for u in TESTERS})
 
 
 def timetable(user_id: str) -> list[dict]:
