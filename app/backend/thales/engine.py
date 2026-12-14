@@ -41,7 +41,11 @@ def refusal_text(user, spec) -> str:
     """Says why a tool is not for this account. A staff member is told which unit handles it."""
     if user['role'] == 'staff' and spec is not None and spec.right:
         return f"That is not part of the work of {user['unit']}. Ask {OWNER[spec.right]}."
-    return 'I cannot do that with your account.'
+    if user['role'] == 'student':
+        return 'I cannot do that for a student account. That work belongs to staff or instructors. I can help with your own rooms, documents, fees, timetable, grades, library books and the rules.'
+    if user['role'] == 'instructor':
+        return 'That is not part of the work of an instructor. I can show your classes, attendance and advisees, and send an absence warning after your yes.'
+    return 'That is not part of the work of staff. It is a service for students or instructors.'
 
 
 def help_text(user) -> str:

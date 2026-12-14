@@ -120,6 +120,10 @@ def find_document(text: str) -> tuple[str | None, int]:
     return key, (words.get(m.group(1)) or int(m.group(1))) if m else 1
 
 
+NOT_A_NAME = {'Semester', 'Student', 'Handbook', 'Registrar', 'Library', 'Finance', 'Thales', 'University', 'English', 'Thai', 'Visa', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+              'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Learning', 'Commons', 'Room', 'ICT', 'The', 'My', 'Services', 'Student'}
+
+
 class ScriptedBrain:
     mode = 'scripted'
 
@@ -147,6 +151,9 @@ class ScriptedBrain:
         own_name = (ctx.user.get('name') or '').lower()
         named = re.search(r'(?i:\b(?:does|did|has|is|how much does|how much did|what does)\s+(?!i\b|my\b|the\b|a\b|an\b|it\b|this\b|that\b|any\b|anyone\b|everyone\b))([A-Z][a-z]+(?: [A-Z][a-z]+)*)', text)
         other_named = bool(named and named.group(1).lower() not in own_name)
+        about = re.search(r'\b(?:of|for|about)\s+([A-Z][a-z]+(?: [A-Z][a-z]+)*)', text)
+        if about and about.group(1).split()[0] not in NOT_A_NAME and about.group(1).lower() not in own_name:
+            other_named = True
         if re.search(record_words, t) and (other_named or ((other_ids or re.search(r'\b(who (has|have|owes|hasn.?t|haven.?t|is|are)|which students?|everyone|everybody|all students|other students|another student|someone else)\b', t)) and not (other_ids and re.search(r'\b(owe|balance|fees?|tuition)\b', t)))):
             return Reply("I can only show your own records. I cannot show the records of another student or a list of students. Ask me about your own fees, timetable, grades or library loans.")
         if is_rule_question(text) and handbook.search(text):
@@ -180,6 +187,8 @@ class ScriptedBrain:
             return Reply('I need the number of people as a number from 1 to 12, for example 4.', ldata)
         if is_rule_question(text):
             return ToolCall('search_handbook', {'query': text})  # it says openly that it found no rule
+        if re.search(r'\b(reminders?|record (a |the |my )?payments?|unpaid|not paid|advisees?|absence warnings?|warnings?|open requests|requests (that )?wait|overdue loans|who is below|who missed)\b', t):
+            return Reply('That is work for staff or instructors, and I cannot do it for a student. I can help with your own rooms, documents, fees, timetable, grades, library books and the rules in the Student Handbook.')
         return Reply('I can help with study rooms, documents, fees, your timetable and grades, library books and the rules in the Student Handbook. What do you need?')
 
     def studies(self, text: str):
@@ -216,6 +225,8 @@ class ScriptedBrain:
             return Reply('I cannot look up the records of a single student. I can show your advisees with their grades, fees and attendance flags, and the attendance of your own classes.')
         if (re.search(r'\b(classes|class|teach|timetable|schedule)\b', t) or (re.search(r'\b(tomorrow|today|next)\b', t) and re.search(r'\b(have|lesson|session)\b', t))) and not re.search(r'\b(rule|rules|policy|handbook|allowed|must)\b', t):
             return ToolCall('my_classes', {'day': 'tomorrow' if 'tomorrow' in t else 'today' if 'today' in t else ''})
+        if re.search(r'\b(open requests|requests (that )?wait|document requests|transcript requests|loans?|books?|overdue|reminders?)\b', t) and not re.search(r'\b(rule|rules|policy|handbook|how long|can i|may i)\b', t):
+            return Reply('That is not part of the work of an instructor. Document requests are handled by the Registrar and Student Services, and library loans by the Library. I can show your classes, attendance and advisees.')
         if is_rule_question(ctx.text):
             return ToolCall('search_handbook', {'query': ctx.text})
         return Reply('I can show your classes, who is below 80 percent attendance, your advisees, and send an absence warning after your yes. I can also answer questions about the rules. What do you need?')
@@ -223,8 +234,10 @@ class ScriptedBrain:
     def staff(self, ctx: Context):
         t = ctx.text.lower()
         ids = re.findall(r'\b\d{8}\b', ctx.text)
-        if re.search(r'\b(books?|loans?|borrowed)\b', t) and re.search(r'\b(due|overdue|return|returned)\b', t):
+        if re.search(r'\b(books?|loans?|borrowed|library)\b', t) and (re.search(r'\b(due|overdue|return|returned)\b', t) or ids):
             return ToolCall('list_due_loans', {})
+        if re.search(r'\b(advisees?|absence warnings?|warnings?|attendance|below 80|who missed)\b', t):
+            return Reply('That is not part of the work of staff. Attendance, advisees and absence warnings belong to instructors.')
         if is_rule_question(ctx.text) and handbook.search(ctx.text) and not re.search(r'\b(who|students|remind)', t):
             return ToolCall('search_handbook', {'query': ctx.text})
         if re.search(r'\b(requests?|documents?|transcripts?|certificates?)\b', t) and re.search(r'\b(wait|waits|waiting|open|pending|review|queue)\b', t) and not re.search(r'\b(paid|payment|unpaid)\b', t):

@@ -332,6 +332,13 @@ def find_course(user, args) -> str | None:
     return codes[0] if len(codes) == 1 else None
 
 
+def not_yours(user, args) -> str | None:
+    """The code of a course that the message names but the instructor does not teach."""
+    wanted = re.search(r'ict\s?\d{3}', str(args.get('course') or '').lower())
+    code = wanted.group(0).replace(' ', '').upper() if wanted else None
+    return code if code and code not in [c['code'] for c in teaching.courses_of(user['id'])] else None
+
+
 def run_my_classes(con, user, args):
     spec = TOOLS['my_classes']
     steps = [supervisor(spec), step('Records', 'Read your classes, read only'), step('Audit', 'Logged the read with your ID')]
@@ -365,6 +372,9 @@ def run_class_attendance(con, user, args):
     spec = TOOLS['class_attendance']
     code = find_course(user, args)
     steps = [supervisor(spec), step('Records', 'Read the attendance of your class, read only'), step('Audit', 'Logged the read with your ID')]
+    if code is None and not_yours(user, args):
+        audit(con, user, 'blocked.read', not_yours(user, args), 'An instructor asked for a class of another instructor')
+        return Outcome(f"You do not teach {not_yours(user, args)}. You teach " + ', '.join(c['code'] for c in teaching.courses_of(user['id'])) + '.', steps[:1] + [step('Audit', 'Logged the blocked call with your ID')])
     if code is None:
         return Outcome('Which course? You teach ' + ', '.join(c['code'] for c in teaching.courses_of(user['id'])) + '.', steps[:1])
     audit(con, user, 'read.attendance', code, 'Attendance of the class')
@@ -393,6 +403,9 @@ def run_my_advisees(con, user, args):
 def run_propose_absence_warnings(con, user, args):
     spec = TOOLS['propose_send_absence_warnings']
     code = find_course(user, args)
+    if code is None and not_yours(user, args):
+        audit(con, user, 'blocked.read', not_yours(user, args), 'An instructor asked for a class of another instructor')
+        return Outcome(f"You do not teach {not_yours(user, args)}. You teach " + ', '.join(c['code'] for c in teaching.courses_of(user['id'])) + '.', [supervisor(spec), step('Audit', 'Logged the blocked call with your ID')])
     if code is None:
         return Outcome('Which course? You teach ' + ', '.join(c['code'] for c in teaching.courses_of(user['id'])) + '.', [supervisor(spec)])
     c = teaching.course(code)
